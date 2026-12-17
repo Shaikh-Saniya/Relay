@@ -7,6 +7,11 @@ export const useAuthStore = create((set) => ({
   isAuthenticated: false,
   isLoading: true,
 
+  // Update authenticated user information
+  setUser: (user) => {
+    set({ user });
+  },
+
   register: async (userData) => {
     const result = await authService.register(userData);
 
