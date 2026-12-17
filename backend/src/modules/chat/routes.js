@@ -1,36 +1,51 @@
-
 import express from "express";
 
 import { authenticate } from "../../middleware/auth.js";
-import { uploadAvatar } from "../../middleware/upload.js";
-
 import {
-  getMyProfileController,
-  updateMyProfileController,
-  uploadMyAvatarController,
-  deleteMyAvatarController,
-  getPublicProfileController,
-  searchUsersController
+  createConversationController,
+  getConversationsController,
+  getMessagesController,
+  sendMessageController,
+  editMessageController,
+  deleteMessageForMeController,
+  deleteMessageForEveryoneController,
+  markMessageDeliveredController,
+  markMessagesReadController
 } from "./controller.js";
 
 const router = express.Router();
 
 router.use(authenticate);
 
-router.get("/me", getMyProfileController);
-router.patch("/me", updateMyProfileController);
-
-router.post(
-  "/me/avatar",
-  uploadAvatar,
-  uploadMyAvatarController
+router.get("/conversations", getConversationsController);
+router.post("/conversations", createConversationController);
+router.get(
+  "/conversations/:conversationId/messages",
+  getMessagesController
 );
-
-router.delete("/me/avatar", deleteMyAvatarController);
-
-// Keep this BEFORE /:userId
-router.get("/search", searchUsersController);
-
-router.get("/:userId", getPublicProfileController);
+router.post(
+  "/conversations/:conversationId/messages",
+  sendMessageController
+);
+router.patch(
+  "/conversations/:conversationId/messages/read",
+  markMessagesReadController
+);
+router.patch(
+  "/conversations/:conversationId/messages/:messageId/delivered",
+  markMessageDeliveredController
+);
+router.patch(
+  "/conversations/:conversationId/messages/:messageId",
+  editMessageController
+);
+router.delete(
+  "/conversations/:conversationId/messages/:messageId/me",
+  deleteMessageForMeController
+);
+router.delete(
+  "/conversations/:conversationId/messages/:messageId/everyone",
+  deleteMessageForEveryoneController
+);
 
 export default router;

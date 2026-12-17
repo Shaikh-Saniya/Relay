@@ -1,5 +1,6 @@
 
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { Server } from "socket.io";
 import { User } from "../models/user.js";
 import { Conversation } from "../models/conversation.js";
@@ -95,6 +96,16 @@ export const initializeChatSocket = (server) => {
 
     socket.on("conversation:join", async (conversationId, callback) => {
       try {
+        if (!mongoose.isValidObjectId(conversationId)) {
+          if (typeof callback === "function") {
+            callback({
+              success: false,
+              message: "Conversation not found"
+            });
+          }
+          return;
+        }
+
         const conversation = await Conversation.findOne({
           _id: conversationId,
           participants: userId
@@ -126,37 +137,55 @@ export const initializeChatSocket = (server) => {
     });
 
     socket.on("typing:start", async (conversationId) => {
-      if (typeof conversationId !== "string") return;
+      try {
+        if (
+          typeof conversationId !== "string" ||
+          !mongoose.isValidObjectId(conversationId)
+        ) {
+          return;
+        }
 
-      const conversation = await Conversation.findOne({
-        _id: conversationId,
-        participants: userId
-      }).select("_id");
+        const conversation = await Conversation.findOne({
+          _id: conversationId,
+          participants: userId
+        }).select("_id");
 
-      if (!conversation) return;
+        if (!conversation) return;
 
-      socket.to(`conversation:${conversationId}`).emit("typing:update", {
-        conversationId,
-        userId,
-        isTyping: true
-      });
+        socket.to(`conversation:${conversationId}`).emit("typing:update", {
+          conversationId,
+          userId,
+          isTyping: true
+        });
+      } catch {
+        // Ignore invalid typing events
+      }
     });
 
     socket.on("typing:stop", async (conversationId) => {
-      if (typeof conversationId !== "string") return;
+      try {
+        if (
+          typeof conversationId !== "string" ||
+          !mongoose.isValidObjectId(conversationId)
+        ) {
+          return;
+        }
 
-      const conversation = await Conversation.findOne({
-        _id: conversationId,
-        participants: userId
-      }).select("_id");
+        const conversation = await Conversation.findOne({
+          _id: conversationId,
+          participants: userId
+        }).select("_id");
 
-      if (!conversation) return;
+        if (!conversation) return;
 
-      socket.to(`conversation:${conversationId}`).emit("typing:update", {
-        conversationId,
-        userId,
-        isTyping: false
-      });
+        socket.to(`conversation:${conversationId}`).emit("typing:update", {
+          conversationId,
+          userId,
+          isTyping: false
+        });
+      } catch {
+        // Ignore invalid typing events
+      }
     });
 
     socket.on("disconnect", () => {

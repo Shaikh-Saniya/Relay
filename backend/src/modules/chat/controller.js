@@ -4,7 +4,12 @@ import {
   createConversation,
   getConversations,
   getMessages,
-  sendMessage
+  sendMessage,
+  editMessage,
+  deleteMessageForMe,
+  deleteMessageForEveryone,
+  markMessageDelivered,
+  markMessagesRead
 } from "./service.js";
 
 const handleError = (error, res) => {
@@ -14,6 +19,31 @@ const handleError = (error, res) => {
     success: false,
     message: error.statusCode ? error.message : "Internal server error"
   });
+};
+
+const buildStatusPayload = (conversationId, message) => ({
+  conversationId: String(conversationId),
+  messageId: message._id.toString(),
+  status: message.status,
+  deliveredAt: message.deliveredAt || null,
+  readAt: message.readAt || null
+});
+
+const emitStatusUpdate = (io, conversationId, message) => {
+  if (!io) return;
+
+  const payload = buildStatusPayload(conversationId, message);
+
+  io.to(`conversation:${conversationId}`).emit(
+    "message:status",
+    payload
+  );
+
+  const senderId = message.sender?._id?.toString();
+
+  if (senderId) {
+    io.to(`user:${senderId}`).emit("message:status", payload);
+  }
 };
 
 export const searchUsersController = async (req, res) => {
@@ -81,6 +111,108 @@ export const sendMessageController = async (req, res) => {
     }
 
     res.status(201).json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const editMessageController = async (req, res) => {
+  try {
+    const message = await editMessage(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId,
+      req.body.text
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message:updated",
+        message
+      );
+    }
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const deleteMessageForMeController = async (req, res) => {
+  try {
+    const message = await deleteMessageForMe(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId
+    );
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const deleteMessageForEveryoneController = async (req, res) => {
+  try {
+    const message = await deleteMessageForEveryone(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message:deleted",
+        message
+      );
+    }
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const markMessageDeliveredController = async (req, res) => {
+  try {
+    const { message, updated } = await markMessageDelivered(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId
+    );
+
+    const io = req.app.get("io");
+
+    if (io && updated) {
+      emitStatusUpdate(io, req.params.conversationId, message);
+    }
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const markMessagesReadController = async (req, res) => {
+  try {
+    const messages = await markMessagesRead(
+      req.user.id,
+      req.params.conversationId
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      messages.forEach((message) => {
+        emitStatusUpdate(io, req.params.conversationId, message);
+      });
+    }
+
+    res.json({ success: true, messages });
   } catch (error) {
     handleError(error, res);
   }
