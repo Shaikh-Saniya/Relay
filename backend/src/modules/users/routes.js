@@ -9,7 +9,8 @@ import {
   updateMyProfileController,
   uploadMyAvatarController,
   deleteMyAvatarController,
-  getPublicProfileController
+  getPublicProfileController,
+  searchUsersController
 } from "./controller.js";
 
 const router = express.Router();
@@ -26,6 +27,9 @@ router.post(
 );
 
 router.delete("/me/avatar", deleteMyAvatarController);
+
+// Search must be before /:userId
+router.get("/search", searchUsersController);
 
 router.get("/:userId", getPublicProfileController);
 

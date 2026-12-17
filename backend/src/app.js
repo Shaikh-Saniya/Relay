@@ -1,11 +1,15 @@
+
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import userRoutes from "./modules/users/routes.js";
 
+import userRoutes from "./modules/users/routes.js";
 import authRoutes from "./modules/auth/routes.js";
+import chatRoutes from "./modules/chat/routes.js";
+import contactRoutes from "./modules/contacts/contact.routes.js";
+
 import { errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -30,6 +34,8 @@ app.use("/api/auth", rateLimit({
 
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/contacts", contactRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

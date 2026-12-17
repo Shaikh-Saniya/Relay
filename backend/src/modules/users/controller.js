@@ -4,8 +4,11 @@ import {
   updateMyProfile,
   uploadMyAvatar,
   deleteMyAvatar,
-  getPublicProfile
+  getPublicProfile,
+  searchUsers
 } from "./service.js";
+
+import { AppError } from "../../utils/app-error.js";
 
 export const getMyProfileController = async (req, res, next) => {
   try {
@@ -68,6 +71,26 @@ export const getPublicProfileController = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
+      user
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const searchUsersController = async (req, res, next) => {
+  try {
+    const { email } = req.query;
+
+    if (typeof email !== "string" || !email.trim()) {
+      throw new AppError(400, "Please enter an email address");
+    }
+
+    const user = await searchUsers(email, req.user.id);
+
+    res.status(200).json({
+      success: true,
+      message: "User found successfully",
       user
     });
   } catch (error) {
