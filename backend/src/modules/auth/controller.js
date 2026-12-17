@@ -1,12 +1,12 @@
 import {
   registerUser,
   loginUser
-} from "./auth.service.js";
+} from "./service.js";
 
 import {
   registerSchema,
   loginSchema
-} from "./auth.validation.js";
+} from "./validation.js";
 
 const cookieName = process.env.COOKIE_NAME || "exchango_session";
 

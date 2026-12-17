@@ -2,6 +2,13 @@ import { ZodError } from "zod";
 import { AppError } from "../utils/app-error.js";
 
 export const errorHandler = (error, req, res, next) => {
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON"
+    });
+  }
+
   if (error instanceof ZodError) {
     return res.status(400).json({
       success: false,

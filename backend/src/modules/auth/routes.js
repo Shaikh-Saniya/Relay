@@ -4,9 +4,9 @@ import {
   register,
   login,
   logout
-} from "./auth.controller.js";
+} from "./controller.js";
 
-import { authenticate } from "../../middleware/auth.middleware.js";
+import { authenticate } from "../../middleware/auth.js";
 
 const router = Router();
 

@@ -1,5 +1,6 @@
+
 import jwt from "jsonwebtoken";
-import { User } from "../models/user.model.js";
+import { User } from "../models/user.js";
 import { AppError } from "../utils/app-error.js";
 
 export const authenticate = async (req, res, next) => {
@@ -42,7 +43,9 @@ export const authenticate = async (req, res, next) => {
       error instanceof jwt.JsonWebTokenError ||
       error instanceof jwt.TokenExpiredError
     ) {
-      return next(new AppError(401, "Session expired. Please log in again"));
+      return next(
+        new AppError(401, "Session expired. Please log in again")
+      );
     }
 
     next(error);

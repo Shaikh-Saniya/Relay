@@ -2,10 +2,11 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
+import userRoutes from "./modules/users/routes.js";
 
-import authRoutes from "./modules/auth/auth.routes.js";
-import { errorHandler } from "./middleware/error.middleware.js";
+import authRoutes from "./modules/auth/routes.js";
+import { errorHandler } from "./middleware/error.js";
 
 const app = express();
 
@@ -27,14 +28,15 @@ app.use("/api/auth", rateLimit({
   legacyHeaders: false
 }));
 
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "Exchango API is running"
   });
 });
-
-app.use("/api/auth", authRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

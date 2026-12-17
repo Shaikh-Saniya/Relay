@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -34,14 +35,21 @@ const userSchema = new mongoose.Schema(
     },
 
     avatar: {
-      type: String,
-      default: null
+      url: {
+        type: String,
+        default: ""
+      },
+      publicId: {
+        type: String,
+        default: ""
+      }
     },
 
     about: {
       type: String,
       default: "Available",
-      maxlength: 139
+      trim: true,
+      maxlength: 150
     },
 
     theme: {
