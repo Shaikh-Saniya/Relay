@@ -66,6 +66,11 @@ export default function ChatPage() {
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState(new Set());
+  const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [downloadingMessageId, setDownloadingMessageId] = useState(null);
+  const fileInputRef = useRef(null);
 
   const socketRef = useRef(null);
   const selectedConversationRef = useRef(null);
@@ -788,6 +793,101 @@ export default function ChatPage() {
     }
   };
 
+  const handleUploadMedia = async (file) => {
+    const conversation = selectedConversationRef.current;
+
+    if (!conversation) {
+      setMessageError("Select a conversation before uploading a file.");
+      throw new Error("No conversation selected");
+    }
+
+    if (!file) return;
+
+    try {
+      setIsUploadingMedia(true);
+      setMessageError("");
+
+      const uploadedMessage = await chatService.uploadMedia(
+        conversation._id,
+        file
+      );
+
+      setMessages((current) =>
+        current.some((item) => item._id === uploadedMessage._id)
+          ? current
+          : [...current, uploadedMessage]
+      );
+
+      setSelectedConversation((current) =>
+        current
+          ? {
+              ...current,
+              lastMessage: uploadedMessage,
+              updatedAt: uploadedMessage.createdAt
+            }
+          : current
+      );
+
+      setConversations((current) =>
+        current.map((item) =>
+          item._id === conversation._id
+            ? {
+                ...item,
+                lastMessage: uploadedMessage,
+                updatedAt: uploadedMessage.createdAt
+              }
+            : item
+        )
+      );
+
+      setShowAttachmentPicker(false);
+      return uploadedMessage;
+    } catch (error) {
+      const message =
+        error.response?.data?.message || "Unable to upload this file";
+      setMessageError(message);
+      throw error;
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  };
+
+  const handleFileSelection = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    try {
+      await handleUploadMedia(file);
+    } catch {
+      // The upload error is displayed in the chat error area.
+    }
+  };
+
+  const handleDownloadMedia = async (message) => {
+    const conversation = selectedConversationRef.current;
+
+    if (!conversation || !message?._id) return;
+
+    try {
+      setDownloadingMessageId(message._id);
+      setMessageError("");
+
+      await chatService.downloadMedia(
+        conversation._id,
+        message._id,
+        message.attachment?.fileName || "download"
+      );
+    } catch (error) {
+      setMessageError(
+        error.response?.data?.message || "Unable to download this file"
+      );
+    } finally {
+      setDownloadingMessageId(null);
+    }
+  };
+
   if (isLoading || !user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0b0b0b] text-white">
@@ -1007,7 +1107,15 @@ export default function ChatPage() {
                         </div>
                         <p className="mt-1 truncate text-xs text-gray-500">
                           {getMessageText(conversation.lastMessage) ||
-                            "Start a conversation"}
+                            (conversation.lastMessage?.messageType === "image"
+                              ? "📷 Photo"
+                              : conversation.lastMessage?.messageType === "video"
+                                ? "🎥 Video"
+                                : conversation.lastMessage?.messageType === "audio"
+                                  ? "🎙 Voice message"
+                                  : conversation.lastMessage?.messageType === "document"
+                                    ? "📎 Document"
+                                    : "Start a conversation")}
                         </p>
                       </div>
                     </button>
@@ -1099,17 +1207,30 @@ export default function ChatPage() {
                                 : "bg-[#242424] text-gray-100"
                             }`}
                           >
-                            <p
-                              className={
-                                isDeleted
-                                  ? "italic text-gray-400"
-                                  : undefined
-                              }
-                            >
-                              {isDeleted
-                                ? "This message was deleted."
-                                : message.text}
-                            </p>
+                            {isDeleted ? (
+                              <p className="italic text-gray-400">
+                                This message was deleted.
+                              </p>
+                            ) : (
+                              <>
+                                {message.messageType &&
+                                  message.messageType !== "text" &&
+                                  message.attachment && (
+                                    <MessageAttachment
+                                      message={message}
+                                      onDownload={handleDownloadMedia}
+                                      downloading={
+                                        downloadingMessageId === message._id
+                                      }
+                                    />
+                                  )}
+                                {message.text && (
+                                  <p className="whitespace-pre-wrap break-words">
+                                    {message.text}
+                                  </p>
+                                )}
+                              </>
+                            )}
                             <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-gray-300">
                               {message.editedAt && !isDeleted && (
                                 <span className="italic text-gray-400">
@@ -1210,35 +1331,86 @@ export default function ChatPage() {
                 </div>
               )}
 
-              <form
-                onSubmit={handleSendMessage}
-                className="flex shrink-0 items-center gap-3 border-t border-[#252525] bg-[#111111] p-4"
-              >
-                <input
-                  value={messageText}
-                  onChange={handleTextChange}
-                  placeholder={
-                    editingMessageId ? "Edit message" : "Type a message"
-                  }
-                  maxLength={5000}
-                  className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm text-white outline-none focus:border-green-500"
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    !messageText.trim() || isSending || isSavingEdit
-                  }
-                  className="rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+              {showVoiceRecorder ? (
+                <div className="shrink-0 border-t border-[#252525] bg-[#111111] p-4">
+                  <VoiceRecorder
+                    isUploading={isUploadingMedia}
+                    onSend={handleUploadMedia}
+                    onCancel={() => setShowVoiceRecorder(false)}
+                  />
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSendMessage}
+                  className="flex shrink-0 items-center gap-3 border-t border-[#252525] bg-[#111111] p-4"
                 >
-                  {editingMessageId
-                    ? isSavingEdit
-                      ? "Saving..."
-                      : "Save"
-                    : isSending
-                      ? "Sending..."
-                      : "Send"}
-                </button>
-              </form>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,.doc,.docx,.txt"
+                    className="hidden"
+                    onChange={handleFileSelection}
+                  />
+
+                  {!editingMessageId && (
+                    <>
+                      <button
+                        type="button"
+                        title="Attach file"
+                        disabled={isUploadingMedia}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                      >
+                        📎
+                      </button>
+                      <button
+                        type="button"
+                        title="Record voice message"
+                        disabled={isUploadingMedia}
+                        onClick={() => setShowVoiceRecorder(true)}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                      >
+                        🎙
+                      </button>
+                    </>
+                  )}
+
+                  <input
+                    value={messageText}
+                    onChange={handleTextChange}
+                    placeholder={
+                      editingMessageId ? "Edit message" : "Type a message"
+                    }
+                    maxLength={5000}
+                    className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm text-white outline-none focus:border-green-500"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={
+                      !messageText.trim() ||
+                      isSending ||
+                      isSavingEdit ||
+                      isUploadingMedia
+                    }
+                    className="rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                  >
+                    {editingMessageId
+                      ? isSavingEdit
+                        ? "Saving..."
+                        : "Save"
+                      : isSending
+                        ? "Sending..."
+                        : "Send"}
+                  </button>
+                </form>
+              )}
+
+              {isUploadingMedia && (
+                <p className="border-t border-[#252525] bg-[#111111] px-4 py-2 text-xs text-gray-400">
+                  Uploading media...
+                </p>
+              )}
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center">
