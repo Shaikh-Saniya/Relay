@@ -11,6 +11,10 @@ import {
   markMessageDelivered,
   markMessagesRead
 } from "./service.js";
+import {
+  uploadChatMessage,
+  downloadChatAttachment
+} from "./media.service.js";
 
 const handleError = (error, res) => {
   console.error(error);
@@ -217,3 +221,48 @@ export const markMessagesReadController = async (req, res) => {
     handleError(error, res);
   }
 };
+
+
+export const uploadChatMessageController = async (req, res) => {
+  try {
+    const message = await uploadChatMessage(
+      req.user.id,
+      req.params.conversationId,
+      req.file
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message:new",
+        message
+      );
+    }
+
+    res.status(201).json({
+      success: true,
+      message
+    });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const downloadChatAttachmentController = async (req, res) => {
+  try {
+    await downloadChatAttachment(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId,
+      res
+    );
+  } catch (error) {
+    if (res.headersSent) {
+      return res.destroy(error);
+    }
+
+    handleError(error, res);
+  }
+};
+

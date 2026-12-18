@@ -1,6 +1,18 @@
 
 import mongoose from "mongoose";
 
+const attachmentSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+    fileName: { type: String, required: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+    format: { type: String, default: null }
+  },
+  { _id: false }
+);
+
 const messageSchema = new mongoose.Schema(
   {
     conversation: {
@@ -19,6 +31,15 @@ const messageSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 5000
+    },
+    messageType: {
+      type: String,
+      enum: ["text", "image", "video", "document", "audio"],
+      default: "text"
+    },
+    attachment: {
+      type: attachmentSchema,
+      default: null
     },
     status: {
       type: String,

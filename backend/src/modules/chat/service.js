@@ -5,6 +5,7 @@ import { Message } from "../../models/message.js";
 import { User } from "../../models/user.js";
 import { AppError } from "../../utils/app-error.js";
 
+
 const participantFields =
   "_id name username email avatar about";
 

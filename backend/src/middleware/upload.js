@@ -2,28 +2,59 @@
 import multer from "multer";
 import { AppError } from "../utils/app-error.js";
 
-const allowedTypes = [
+const avatarTypes = [
   "image/jpeg",
   "image/png",
   "image/webp"
 ];
 
-const upload = multer({
-  storage: multer.memoryStorage(),
+const mediaTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+  "audio/webm",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/x-wav"
+];
 
-  limits: {
-    fileSize: 5 * 1024 * 1024
-  },
+const createUploader = (allowedTypes, maxSize) =>
+  multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: maxSize,
+      files: 1
+    },
+    fileFilter: (req, file, callback) => {
+      if (!allowedTypes.includes(file.mimetype)) {
+        return callback(
+          new AppError(400, "This file type is not supported")
+        );
+      }
 
-  fileFilter: (req, file, callback) => {
-    if (!allowedTypes.includes(file.mimetype)) {
-      return callback(
-        new AppError(400, "Only JPG, PNG and WebP images are allowed")
-      );
+      callback(null, true);
     }
+  });
 
-    callback(null, true);
-  }
-});
+const avatarUpload = createUploader(
+  avatarTypes,
+  5 * 1024 * 1024
+);
 
-export const uploadAvatar = upload.single("avatar");
+const mediaUpload = createUploader(
+  mediaTypes,
+  25 * 1024 * 1024
+);
+
+export const uploadAvatar = avatarUpload.single("avatar");
+export const uploadChatMedia = mediaUpload.single("file");
