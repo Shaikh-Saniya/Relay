@@ -10,7 +10,13 @@ import {
   deleteMessageForMe,
   deleteMessageForEveryone,
   markMessageDelivered,
-  markMessagesRead
+  markMessagesRead,
+  getGroupDetails,
+  updateGroupDetails,
+  addGroupMembers,
+  removeGroupMember,
+  leaveGroup,
+  updateGroupAdmin
 } from "./service.js";
 import {
   uploadChatMessage,
@@ -280,6 +286,170 @@ export const downloadChatAttachmentController = async (req, res) => {
       return res.destroy(error);
     }
 
+    handleError(error, res);
+  }
+};
+
+
+const emitGroupUpdate = (io, conversationId, conversation) => {
+  if (!io) return;
+
+  const payload = {
+    conversationId: conversationId.toString(),
+    conversation
+  };
+
+  io.to(`conversation:${conversationId}`).emit(
+    "group:updated",
+    payload
+  );
+
+  conversation.participants.forEach((participant) => {
+    const userId = participant._id
+      ? participant._id.toString()
+      : participant.toString();
+
+    io.to(`user:${userId}`).emit("group:updated", payload);
+  });
+};
+
+const removeUserFromGroupRoom = (io, conversationId, userId) => {
+  if (!io) return;
+
+  const room = `conversation:${conversationId}`;
+
+  io.in(`user:${userId}`).socketsLeave(room);
+
+  io.to(`user:${userId}`).emit("group:removed", {
+    conversationId: conversationId.toString()
+  });
+};
+
+export const getGroupDetailsController = async (req, res) => {
+  try {
+    const conversation = await getGroupDetails(
+      req.user.id,
+      req.params.conversationId
+    );
+
+    res.json({ success: true, conversation });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const updateGroupDetailsController = async (req, res) => {
+  try {
+    const conversation = await updateGroupDetails(
+      req.user.id,
+      req.params.conversationId,
+      req.body
+    );
+
+    const io = req.app.get("io");
+
+    emitGroupUpdate(io, conversation._id, conversation);
+
+    res.json({ success: true, conversation });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const addGroupMembersController = async (req, res) => {
+  try {
+    const conversation = await addGroupMembers(
+      req.user.id,
+      req.params.conversationId,
+      req.body.memberIds
+    );
+
+    const io = req.app.get("io");
+
+    emitGroupUpdate(io, conversation._id, conversation);
+
+    res.json({ success: true, conversation });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const removeGroupMemberController = async (req, res) => {
+  try {
+    const result = await removeGroupMember(
+      req.user.id,
+      req.params.conversationId,
+      req.params.userId
+    );
+
+    const io = req.app.get("io");
+
+    removeUserFromGroupRoom(
+      io,
+      req.params.conversationId,
+      result.removedMemberId
+    );
+
+    emitGroupUpdate(
+      io,
+      result.conversation._id,
+      result.conversation
+    );
+
+    res.json({
+      success: true,
+      conversation: result.conversation
+    });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const leaveGroupController = async (req, res) => {
+  try {
+    const result = await leaveGroup(
+      req.user.id,
+      req.params.conversationId
+    );
+
+    const io = req.app.get("io");
+
+    removeUserFromGroupRoom(
+      io,
+      req.params.conversationId,
+      result.removedMemberId
+    );
+
+    emitGroupUpdate(
+      io,
+      result.conversation._id,
+      result.conversation
+    );
+
+    res.json({
+      success: true,
+      conversation: result.conversation
+    });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const updateGroupAdminController = async (req, res) => {
+  try {
+    const conversation = await updateGroupAdmin(
+      req.user.id,
+      req.params.conversationId,
+      req.params.userId,
+      req.body.isAdmin
+    );
+
+    const io = req.app.get("io");
+
+    emitGroupUpdate(io, conversation._id, conversation);
+
+    res.json({ success: true, conversation });
+  } catch (error) {
     handleError(error, res);
   }
 };

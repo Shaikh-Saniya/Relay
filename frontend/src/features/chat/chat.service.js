@@ -1,6 +1,11 @@
+
 import { apiClient } from "@/lib/api-client";
 
 export const chatService = {
+  // -------------------------------
+  // CONVERSATIONS
+  // -------------------------------
+
   async getConversations() {
     const response = await apiClient.get("/chat/conversations");
     return response.data.conversations;
@@ -13,6 +18,74 @@ export const chatService = {
 
     return response.data.conversation;
   },
+
+  async createGroupConversation(groupName, memberIds) {
+    const response = await apiClient.post("/chat/conversations/group", {
+      groupName,
+      memberIds
+    });
+
+    return response.data.conversation || response.data.group;
+  },
+
+  // -------------------------------
+  // GROUP MANAGEMENT
+  // -------------------------------
+
+  async getGroupDetails(conversationId) {
+    const response = await apiClient.get(
+      `/chat/conversations/${conversationId}/group`
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  async updateGroupDetails(conversationId, updates) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/group`,
+      updates
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  async addGroupMembers(conversationId, memberIds) {
+    const response = await apiClient.post(
+      `/chat/conversations/${conversationId}/group/members`,
+      { memberIds }
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  async removeGroupMember(conversationId, userId) {
+    const response = await apiClient.delete(
+      `/chat/conversations/${conversationId}/group/members/${userId}`
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  async leaveGroup(conversationId) {
+    const response = await apiClient.post(
+      `/chat/conversations/${conversationId}/group/leave`
+    );
+
+    return response.data;
+  },
+
+  async updateGroupAdmin(conversationId, userId, isAdmin) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/group/admins/${userId}`,
+      { isAdmin }
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  // -------------------------------
+  // MESSAGES
+  // -------------------------------
 
   async getMessages(conversationId) {
     const response = await apiClient.get(
@@ -72,34 +145,38 @@ export const chatService = {
     return response.data.messages;
   },
 
+  // -------------------------------
+  // MEDIA
+  // -------------------------------
+
   async uploadMedia(conversationId, file) {
-  const formData = new FormData();
-  formData.append("file", file);
+    const formData = new FormData();
+    formData.append("file", file);
 
-  const response = await apiClient.post(
-    `/chat/conversations/${conversationId}/media`,
-    formData
-  );
+    const response = await apiClient.post(
+      `/chat/conversations/${conversationId}/media`,
+      formData
+    );
 
-  return response.data.message;
-},
+    return response.data.message;
+  },
 
-async downloadMedia(conversationId, messageId, fileName) {
-  const response = await apiClient.get(
-    `/chat/conversations/${conversationId}/messages/${messageId}/download`,
-    { responseType: "blob" }
-  );
+  async downloadMedia(conversationId, messageId, fileName) {
+    const response = await apiClient.get(
+      `/chat/conversations/${conversationId}/messages/${messageId}/download`,
+      { responseType: "blob" }
+    );
 
-  const blobUrl = URL.createObjectURL(response.data);
-  const link = document.createElement("a");
+    const blobUrl = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
 
-  link.href = blobUrl;
-  link.download = fileName || "download";
+    link.href = blobUrl;
+    link.download = fileName || "download";
 
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-}
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  }
 };

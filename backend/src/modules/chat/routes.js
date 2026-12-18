@@ -77,4 +77,36 @@ router.post(
   createGroupConversationController
 );
 
+
+router.get(
+  "/conversations/:conversationId/group",
+  getGroupDetailsController
+);
+
+router.patch(
+  "/conversations/:conversationId/group",
+  updateGroupDetailsController
+);
+
+router.post(
+  "/conversations/:conversationId/group/members",
+  addGroupMembersController
+);
+
+router.delete(
+  "/conversations/:conversationId/group/members/:userId",
+  removeGroupMemberController
+);
+
+router.post(
+  "/conversations/:conversationId/group/leave",
+  leaveGroupController
+);
+
+router.patch(
+  "/conversations/:conversationId/group/admins/:userId",
+  updateGroupAdminController
+);
+
+
 export default router;

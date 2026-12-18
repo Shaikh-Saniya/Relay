@@ -385,3 +385,282 @@ export const markMessagesRead = async (
     .populate("sender", participantFields)
     .lean();
 };
+
+
+const getGroupConversation = async (currentUserId, conversationId) => {
+  if (!mongoose.isValidObjectId(conversationId)) {
+    throw new AppError(400, "Invalid conversation");
+  }
+
+  const conversation = await Conversation.findOne({
+    _id: conversationId,
+    participants: currentUserId,
+    isGroup: true
+  });
+
+  if (!conversation) {
+    throw new AppError(404, "Group not found");
+  }
+
+  return conversation;
+};
+
+const assertGroupAdmin = (conversation, userId) => {
+  const isAdmin = conversation.admins.some(
+    (adminId) => adminId.toString() === userId.toString()
+  );
+
+  if (!isAdmin) {
+    throw new AppError(403, "Only group admins can perform this action");
+  }
+};
+
+const populateGroup = (conversationId) =>
+  populateConversation(
+    Conversation.findById(conversationId)
+  );
+
+export const getGroupDetails = async (currentUserId, conversationId) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  return populateGroup(conversation._id);
+};
+
+export const updateGroupDetails = async (
+  currentUserId,
+  conversationId,
+  updates
+) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  assertGroupAdmin(conversation, currentUserId);
+
+  const allowedUpdates = {};
+
+  if (updates.groupName !== undefined) {
+    if (
+      typeof updates.groupName !== "string" ||
+      !updates.groupName.trim()
+    ) {
+      throw new AppError(400, "Group name cannot be empty");
+    }
+
+    if (updates.groupName.trim().length > 100) {
+      throw new AppError(400, "Group name cannot exceed 100 characters");
+    }
+
+    allowedUpdates.groupName = updates.groupName.trim();
+  }
+
+  if (updates.groupImage !== undefined) {
+    if (
+      updates.groupImage !== null &&
+      typeof updates.groupImage !== "string"
+    ) {
+      throw new AppError(400, "Invalid group image");
+    }
+
+    allowedUpdates.groupImage = updates.groupImage;
+  }
+
+  if (Object.keys(allowedUpdates).length === 0) {
+    throw new AppError(400, "No valid group updates provided");
+  }
+
+  Object.assign(conversation, allowedUpdates);
+  await conversation.save();
+
+  return populateGroup(conversation._id);
+};
+
+export const addGroupMembers = async (
+  currentUserId,
+  conversationId,
+  memberIds
+) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  assertGroupAdmin(conversation, currentUserId);
+
+  if (!Array.isArray(memberIds) || memberIds.length === 0) {
+    throw new AppError(400, "Select at least one member");
+  }
+
+  const uniqueIds = [...new Set(memberIds.map(String))];
+
+  if (uniqueIds.some((id) => !mongoose.isValidObjectId(id))) {
+    throw new AppError(400, "Invalid member ID");
+  }
+
+  const existingIds = new Set(
+    conversation.participants.map((id) => id.toString())
+  );
+
+  const newIds = uniqueIds.filter((id) => !existingIds.has(id));
+
+  if (newIds.length === 0) {
+    throw new AppError(400, "All selected users are already members");
+  }
+
+  const users = await User.find({
+    _id: { $in: newIds }
+  }).select("_id");
+
+  if (users.length !== newIds.length) {
+    throw new AppError(404, "One or more users were not found");
+  }
+
+  conversation.participants.push(...newIds);
+  await conversation.save();
+
+  return populateGroup(conversation._id);
+};
+
+export const removeGroupMember = async (
+  currentUserId,
+  conversationId,
+  memberId
+) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  assertGroupAdmin(conversation, currentUserId);
+
+  if (!mongoose.isValidObjectId(memberId)) {
+    throw new AppError(400, "Invalid member ID");
+  }
+
+  if (!conversation.participants.some(
+    (id) => id.toString() === memberId.toString()
+  )) {
+    throw new AppError(404, "Member not found in this group");
+  }
+
+  if (memberId.toString() === currentUserId.toString()) {
+    throw new AppError(400, "Use the leave group option to leave");
+  }
+
+  const isAdmin = conversation.admins.some(
+    (id) => id.toString() === memberId.toString()
+  );
+
+  if (
+    isAdmin &&
+    conversation.admins.length === 1
+  ) {
+    throw new AppError(400, "Promote another admin before removing this admin");
+  }
+
+  conversation.participants = conversation.participants.filter(
+    (id) => id.toString() !== memberId.toString()
+  );
+
+  conversation.admins = conversation.admins.filter(
+    (id) => id.toString() !== memberId.toString()
+  );
+
+  await conversation.save();
+
+  return {
+    conversation: await populateGroup(conversation._id),
+    removedMemberId: memberId.toString()
+  };
+};
+
+export const leaveGroup = async (
+  currentUserId,
+  conversationId
+) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  const isAdmin = conversation.admins.some(
+    (id) => id.toString() === currentUserId.toString()
+  );
+
+  if (isAdmin && conversation.admins.length === 1) {
+    throw new AppError(
+      400,
+      "Promote another admin before leaving the group"
+    );
+  }
+
+  conversation.participants = conversation.participants.filter(
+    (id) => id.toString() !== currentUserId.toString()
+  );
+
+  conversation.admins = conversation.admins.filter(
+    (id) => id.toString() !== currentUserId.toString()
+  );
+
+  await conversation.save();
+
+  return {
+    conversation: await populateGroup(conversation._id),
+    removedMemberId: currentUserId.toString()
+  };
+};
+
+export const updateGroupAdmin = async (
+  currentUserId,
+  conversationId,
+  memberId,
+  makeAdmin
+) => {
+  const conversation = await getGroupConversation(
+    currentUserId,
+    conversationId
+  );
+
+  assertGroupAdmin(conversation, currentUserId);
+
+  if (!mongoose.isValidObjectId(memberId)) {
+    throw new AppError(400, "Invalid member ID");
+  }
+
+  const isMember = conversation.participants.some(
+    (id) => id.toString() === memberId.toString()
+  );
+
+  if (!isMember) {
+    throw new AppError(404, "Member not found in this group");
+  }
+
+  if (typeof makeAdmin !== "boolean") {
+    throw new AppError(400, "isAdmin must be true or false");
+  }
+
+  const alreadyAdmin = conversation.admins.some(
+    (id) => id.toString() === memberId.toString()
+  );
+
+  if (makeAdmin && !alreadyAdmin) {
+    conversation.admins.push(memberId);
+  } else if (!makeAdmin && alreadyAdmin) {
+    if (conversation.admins.length === 1) {
+      throw new AppError(400, "A group must have at least one admin");
+    }
+
+    conversation.admins = conversation.admins.filter(
+      (id) => id.toString() !== memberId.toString()
+    );
+  }
+
+  await conversation.save();
+
+  return populateGroup(conversation._id);
+};
+
