@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
-
+import MessageAttachment from "@/components/chat/message-attachment";
+import VoiceRecorder from "@/components/chat/voice-recorder";
 import { useAuthStore } from "@/stores/auth.store";
 import { chatService } from "@/features/chat/chat.service";
 import { searchUserByEmail } from "@/features/users/user.service";
