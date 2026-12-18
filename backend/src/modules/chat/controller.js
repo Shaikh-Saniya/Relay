@@ -2,6 +2,7 @@
 import {
   searchUsers,
   createConversation,
+  createGroupConversation,
   getConversations,
   getMessages,
   sendMessage,
@@ -68,6 +69,23 @@ export const createConversationController = async (req, res) => {
     );
 
     res.status(200).json({ success: true, conversation });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const createGroupConversationController = async (req, res) => {
+  try {
+    const conversation = await createGroupConversation(
+      req.user.id,
+      req.body.groupName,
+      req.body.memberIds
+    );
+
+    res.status(201).json({
+      success: true,
+      conversation
+    });
   } catch (error) {
     handleError(error, res);
   }

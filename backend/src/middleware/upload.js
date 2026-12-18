@@ -36,14 +36,21 @@ const createUploader = (allowedTypes, maxSize) =>
       files: 1
     },
     fileFilter: (req, file, callback) => {
-      if (!allowedTypes.includes(file.mimetype)) {
-        return callback(
-          new AppError(400, "This file type is not supported")
-        );
-      }
+  const normalizedMimeType = file.mimetype
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
 
-      callback(null, true);
-    }
+  if (!allowedTypes.includes(normalizedMimeType)) {
+    return callback(
+      new AppError(400, "This file type is not supported")
+    );
+  }
+
+  file.mimetype = normalizedMimeType;
+
+  callback(null, true);
+}
   });
 
 const avatarUpload = createUploader(

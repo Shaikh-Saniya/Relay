@@ -15,7 +15,8 @@ import {
   markMessageDeliveredController,
   markMessagesReadController,
   uploadChatMessageController,
-  downloadChatAttachmentController
+  downloadChatAttachmentController,
+  createGroupConversationController
 } from "./controller.js";
 
 const router = express.Router();
@@ -69,6 +70,11 @@ router.delete(
 router.delete(
   "/conversations/:conversationId/messages/:messageId/everyone",
   deleteMessageForEveryoneController
+);
+
+router.post(
+  "/conversations/group",
+  createGroupConversationController
 );
 
 export default router;

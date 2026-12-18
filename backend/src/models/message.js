@@ -27,11 +27,13 @@ const messageSchema = new mongoose.Schema(
       required: true
     },
     text: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 5000
-    },
+  type: String,
+  required: function () {
+    return !this.attachment;
+  },
+  default: "",
+  trim: true
+},
     messageType: {
       type: String,
       enum: ["text", "image", "video", "document", "audio"],

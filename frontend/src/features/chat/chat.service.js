@@ -70,5 +70,36 @@ export const chatService = {
     );
 
     return response.data.messages;
-  }
+  },
+
+  async uploadMedia(conversationId, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiClient.post(
+    `/chat/conversations/${conversationId}/media`,
+    formData
+  );
+
+  return response.data.message;
+},
+
+async downloadMedia(conversationId, messageId, fileName) {
+  const response = await apiClient.get(
+    `/chat/conversations/${conversationId}/messages/${messageId}/download`,
+    { responseType: "blob" }
+  );
+
+  const blobUrl = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+
+  link.href = blobUrl;
+  link.download = fileName || "download";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
 };
