@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -13,81 +14,121 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 const SOCKET_URL = API_URL.replace(/\/api\/?$/, "");
 
+const getId = (value) =>
+  value?._id?.toString() || value?.id?.toString() || value?.toString();
+
 const getOtherParticipant = (conversation, currentUserId) =>
-  conversation.participants?.find(
-    (participant) =>
-      participant._id?.toString() !== currentUserId?.toString()
+  conversation?.participants?.find(
+    (participant) => getId(participant) !== getId(currentUserId)
   );
 
 const getMessageText = (message) =>
   typeof message === "string" ? message : message?.text;
 
-const getSenderId = (message) =>
-  message.sender?._id?.toString() || message.sender?.toString();
+const getSenderId = (message) => getId(message?.sender);
 
-const getMessageStatus = (message) => message.status || "sent";
+const getMessageStatus = (message) => message?.status || "sent";
 
 const isNearBottom = (container) =>
-  container.scrollHeight - container.scrollTop - container.clientHeight <=
-  100;
+  container.scrollHeight - container.scrollTop - container.clientHeight <= 100;
+
+const isGroupConversation = (conversation) =>
+  Boolean(conversation?.isGroup);
 
 export default function ChatPage() {
   const router = useRouter();
 
   const user = useAuthStore((state) => state.user);
   const isLoading = useAuthStore((state) => state.isLoading);
-  const loadCurrentUser = useAuthStore(
-    (state) => state.loadCurrentUser
-  );
+  const loadCurrentUser = useAuthStore((state) => state.loadCurrentUser);
   const logout = useAuthStore((state) => state.logout);
 
+  const currentUserId = getId(user);
+
   const [showNewContact, setShowNewContact] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [showGroupDetails, setShowGroupDetails] = useState(false);
+
   const [conversations, setConversations] = useState([]);
-  const [selectedConversation, setSelectedConversation] =
-    useState(null);
+  const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messageText, setMessageText] = useState("");
+
   const [searchEmail, setSearchEmail] = useState("");
   const [searchResult, setSearchResult] = useState(null);
   const [searchError, setSearchError] = useState("");
   const [conversationError, setConversationError] = useState("");
   const [messageError, setMessageError] = useState("");
-  const [isLoadingConversations, setIsLoadingConversations] =
-    useState(true);
+
+  const [isLoadingConversations, setIsLoadingConversations] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
   const [typingState, setTypingState] = useState({
     conversationId: null,
-    isTyping: false
+    isTyping: false,
+    userId: null
   });
+
   const [hasNewMessages, setHasNewMessages] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState(new Set());
+
   const [showAttachmentPicker, setShowAttachmentPicker] = useState(false);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [downloadingMessageId, setDownloadingMessageId] = useState(null);
-  const fileInputRef = useRef(null);
 
+  // Group creation state
+  const [groupName, setGroupName] = useState("");
+  const [groupSearchEmail, setGroupSearchEmail] = useState("");
+  const [groupSearchResult, setGroupSearchResult] = useState(null);
+  const [groupMembers, setGroupMembers] = useState([]);
+  const [groupError, setGroupError] = useState("");
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+
+  // Group details state
+  const [groupDetails, setGroupDetails] = useState(null);
+  const [groupDetailsError, setGroupDetailsError] = useState("");
+  const [isLoadingGroupDetails, setIsLoadingGroupDetails] = useState(false);
+  const [groupActionLoading, setGroupActionLoading] = useState(false);
+  const [groupMemberEmail, setGroupMemberEmail] = useState("");
+  const [groupMemberSearchResult, setGroupMemberSearchResult] = useState(null);
+  const [groupMemberError, setGroupMemberError] = useState("");
+
+  const fileInputRef = useRef(null);
   const socketRef = useRef(null);
   const selectedConversationRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const typingStartedRef = useRef(false);
   const typingConversationIdRef = useRef(null);
   const messagesContainerRef = useRef(null);
-  const messagesEndRef = useRef(null);
   const isAtBottomRef = useRef(true);
   const previousMessageIdsRef = useRef(new Set());
   const shouldScrollToBottomRef = useRef(false);
   const acknowledgedMessageIdsRef = useRef(new Set());
 
-  const selectedConversationId = selectedConversation?._id || null;
+  const selectedConversationId = getId(selectedConversation);
+
+  const activeParticipant = selectedConversation
+    ? getOtherParticipant(selectedConversation, currentUserId)
+    : null;
+
+  const isGroup = isGroupConversation(selectedConversation);
+
   const isTyping =
     typingState.isTyping &&
     typingState.conversationId === selectedConversationId;
+
+  const currentGroupAdmins =
+    groupDetails?.admins || selectedConversation?.admins || [];
+
+  const isGroupAdmin =
+    isGroup &&
+    currentGroupAdmins.some((admin) => getId(admin) === currentUserId);
 
   const updateMessageInList = (message) => {
     setMessages((current) =>
@@ -100,15 +141,33 @@ export default function ChatPage() {
   const updateConversationMessage = (message) => {
     setConversations((current) =>
       current.map((conversation) =>
-        conversation.lastMessage?._id === message._id
+        getId(conversation.lastMessage) === getId(message)
           ? { ...conversation, lastMessage: message }
           : conversation
       )
     );
 
     setSelectedConversation((current) =>
-      current && current.lastMessage?._id === message._id
+      current && getId(current.lastMessage) === getId(message)
         ? { ...current, lastMessage: message }
+        : current
+    );
+  };
+
+  const updateConversationInState = (updatedConversation) => {
+    if (!updatedConversation?._id) return;
+
+    setConversations((current) =>
+      current.map((conversation) =>
+        getId(conversation) === getId(updatedConversation)
+          ? { ...conversation, ...updatedConversation }
+          : conversation
+      )
+    );
+
+    setSelectedConversation((current) =>
+      current && getId(current) === getId(updatedConversation)
+        ? { ...current, ...updatedConversation }
         : current
     );
   };
@@ -133,7 +192,10 @@ export default function ChatPage() {
     const container = messagesContainerRef.current;
 
     if (container) {
-      container.scrollTo({ top: container.scrollHeight, behavior });
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior
+      });
     }
 
     isAtBottomRef.current = true;
@@ -142,16 +204,12 @@ export default function ChatPage() {
 
   const handleMessagesScroll = () => {
     const container = messagesContainerRef.current;
-
     if (!container) return;
 
     const atBottom = isNearBottom(container);
-
     isAtBottomRef.current = atBottom;
 
-    if (atBottom) {
-      setHasNewMessages(false);
-    }
+    if (atBottom) setHasNewMessages(false);
   };
 
   useEffect(() => {
@@ -168,6 +226,7 @@ export default function ChatPage() {
     selectedConversationRef.current = selectedConversation;
   }, [selectedConversation]);
 
+  // Load conversations
   useEffect(() => {
     if (!user) return;
 
@@ -198,7 +257,10 @@ export default function ChatPage() {
     };
   }, [user]);
 
+  // Socket connection and events
   useEffect(() => {
+    if (!user) return;
+
     const socket = io(SOCKET_URL, {
       withCredentials: true
     });
@@ -229,7 +291,7 @@ export default function ChatPage() {
       const selected = selectedConversationRef.current;
 
       if (selected) {
-        socket.emit("conversation:join", selected._id);
+        socket.emit("conversation:join", getId(selected));
       }
     });
 
@@ -238,43 +300,40 @@ export default function ChatPage() {
 
       if (
         selected &&
-        conversationId === selected._id &&
-        userId !== user?.id
+        conversationId === getId(selected) &&
+        userId !== currentUserId
       ) {
-        setTypingState({ conversationId, isTyping });
+        setTypingState({
+          conversationId,
+          isTyping,
+          userId
+        });
       }
     });
 
     socket.on("message:new", (message) => {
       const selected = selectedConversationRef.current;
-      const conversationId = message.conversation?.toString();
+      const conversationId = getId(message.conversation);
       const senderId = getSenderId(message);
-      const isMine = senderId === user?.id?.toString();
+      const isMine = senderId === currentUserId;
 
-      if (
-        selected &&
-        conversationId === selected._id.toString()
-      ) {
+      if (selected && conversationId === getId(selected)) {
         setMessages((current) =>
-          current.some((item) => item._id === message._id)
+          current.some((item) => getId(item) === getId(message))
             ? current
             : [...current, message]
         );
 
         if (!isMine && isAtBottomRef.current) {
-          const selectedId = selected._id;
-
           chatService
-            .markMessagesAsRead(selectedId)
+            .markMessagesAsRead(getId(selected))
             .then((updated) => {
-              if (!Array.isArray(updated) || updated.length === 0) {
-                return;
-              }
+              if (!Array.isArray(updated)) return;
 
               setMessages((current) =>
                 current.map((item) => {
                   const match = updated.find(
-                    (entry) => entry._id === item._id
+                    (entry) => getId(entry) === getId(item)
                   );
 
                   return match ? { ...item, ...match } : item;
@@ -287,7 +346,7 @@ export default function ChatPage() {
 
       setConversations((current) =>
         current.map((conversation) =>
-          conversation._id === conversationId
+          getId(conversation) === conversationId
             ? {
                 ...conversation,
                 lastMessage: message,
@@ -297,13 +356,16 @@ export default function ChatPage() {
         )
       );
 
-      if (!isMine && !acknowledgedMessageIdsRef.current.has(message._id)) {
-        acknowledgedMessageIdsRef.current.add(message._id);
+      if (
+        !isMine &&
+        !acknowledgedMessageIdsRef.current.has(getId(message))
+      ) {
+        acknowledgedMessageIdsRef.current.add(getId(message));
 
         chatService
-          .acknowledgeDelivery(conversationId, message._id)
+          .acknowledgeDelivery(conversationId, getId(message))
           .catch(() => {
-            acknowledgedMessageIdsRef.current.delete(message._id);
+            acknowledgedMessageIdsRef.current.delete(getId(message));
           });
       }
     });
@@ -313,7 +375,7 @@ export default function ChatPage() {
 
       setMessages((current) =>
         current.map((item) =>
-          item._id === payload.messageId
+          getId(item) === payload.messageId
             ? {
                 ...item,
                 status: payload.status,
@@ -335,17 +397,57 @@ export default function ChatPage() {
       updateConversationMessage(message);
     });
 
+    // Group updated by backend
+    socket.on("group:updated", (payload) => {
+      const updatedGroup = payload?.conversation || payload?.group || payload;
+
+      if (!updatedGroup?._id) return;
+
+      updateConversationInState(updatedGroup);
+
+      if (
+        getId(selectedConversationRef.current) === getId(updatedGroup) &&
+        showGroupDetails
+      ) {
+        chatService
+          .getGroupDetails(getId(updatedGroup))
+          .then(setGroupDetails)
+          .catch(() => {});
+      }
+    });
+
+    // Current user removed from a group
+    socket.on("group:removed", ({ conversationId } = {}) => {
+      if (!conversationId) return;
+
+      setConversations((current) =>
+        current.filter(
+          (conversation) => getId(conversation) !== conversationId
+        )
+      );
+
+      if (
+        getId(selectedConversationRef.current) === conversationId
+      ) {
+        setSelectedConversation(null);
+        selectedConversationRef.current = null;
+        setMessages([]);
+        setShowGroupDetails(false);
+        setGroupDetails(null);
+      }
+    });
+
     return () => {
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
-        typingTimeoutRef.current = null;
       }
 
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [user?.id]);
+  }, [user?.id, user?._id]);
 
+  // Load messages when conversation changes
   useEffect(() => {
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
@@ -394,12 +496,12 @@ export default function ChatPage() {
 
         setMessages((current) => {
           const merged = new Map(
-            items.map((item) => [item._id, item])
+            items.map((item) => [getId(item), item])
           );
 
           current.forEach((item) => {
-            if (!merged.has(item._id)) {
-              merged.set(item._id, item);
+            if (!merged.has(getId(item))) {
+              merged.set(getId(item), item);
             }
           });
 
@@ -409,31 +511,22 @@ export default function ChatPage() {
           );
         });
 
-        const hasUnreadIncoming = items.some((item) => {
-          const senderId = getSenderId(item);
-
-          return (
-            senderId !== user?.id?.toString() &&
+        const hasUnreadIncoming = items.some(
+          (item) =>
+            getSenderId(item) !== currentUserId &&
             getMessageStatus(item) !== "read"
-          );
-        });
+        );
 
         if (hasUnreadIncoming) {
           chatService
             .markMessagesAsRead(selectedConversationId)
             .then((updated) => {
-              if (
-                !active ||
-                !Array.isArray(updated) ||
-                updated.length === 0
-              ) {
-                return;
-              }
+              if (!active || !Array.isArray(updated)) return;
 
               setMessages((current) =>
                 current.map((item) => {
                   const match = updated.find(
-                    (entry) => entry._id === item._id
+                    (entry) => getId(entry) === getId(item)
                   );
 
                   return match ? { ...item, ...match } : item;
@@ -446,8 +539,7 @@ export default function ChatPage() {
       .catch((error) => {
         if (active) {
           setMessageError(
-            error.response?.data?.message ||
-              "Unable to load messages"
+            error.response?.data?.message || "Unable to load messages"
           );
         }
       })
@@ -460,9 +552,11 @@ export default function ChatPage() {
     };
   }, [selectedConversationId]);
 
+  // Scroll behavior
   useEffect(() => {
-    const currentIds = new Set(messages.map((item) => item._id));
+    const currentIds = new Set(messages.map((item) => getId(item)));
     const previousIds = previousMessageIdsRef.current;
+
     let hasNewMessage = false;
 
     for (const id of currentIds) {
@@ -489,6 +583,10 @@ export default function ChatPage() {
     }
   }, [messages]);
 
+  // --------------------------------
+  // GENERAL CHAT HANDLERS
+  // --------------------------------
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -506,6 +604,7 @@ export default function ChatPage() {
     setSearchResult(null);
     setSearchError("");
     setShowNewContact(true);
+    setShowCreateGroup(false);
   };
 
   const handleBackToChats = () => {
@@ -517,17 +616,23 @@ export default function ChatPage() {
 
   const handleSelectConversation = (conversation) => {
     const current = selectedConversationRef.current;
-    const currentId = current?._id || null;
-    const nextId = conversation?._id || null;
+    const currentId = getId(current);
+    const nextId = getId(conversation);
 
     if (currentId !== nextId) {
-      stopTyping(current?._id);
-      setTypingState({ conversationId: null, isTyping: false });
+      stopTyping(currentId);
+      setTypingState({
+        conversationId: null,
+        isTyping: false,
+        userId: null
+      });
       setEditingMessageId(null);
       setMessageText("");
       setMessageError("");
       setHasNewMessages(false);
       setMessages([]);
+      setShowGroupDetails(false);
+      setGroupDetails(null);
       previousMessageIdsRef.current = new Set();
       isAtBottomRef.current = true;
       shouldScrollToBottomRef.current = false;
@@ -553,7 +658,7 @@ export default function ChatPage() {
       setIsSearching(true);
       const foundUser = await searchUserByEmail(email);
 
-      if (foundUser._id === user.id) {
+      if (getId(foundUser) === currentUserId) {
         setSearchError("You cannot start a conversation with yourself");
         return;
       }
@@ -572,11 +677,12 @@ export default function ChatPage() {
   const handleSelectUser = async () => {
     if (!searchResult) return;
 
-    const existingConversation = conversations.find((conversation) =>
-      conversation.participants?.some(
-        (participant) =>
-          participant._id?.toString() === searchResult._id.toString()
-      )
+    const existingConversation = conversations.find(
+      (conversation) =>
+        !isGroupConversation(conversation) &&
+        conversation.participants?.some(
+          (participant) => getId(participant) === getId(searchResult)
+        )
     );
 
     if (existingConversation) {
@@ -587,13 +693,18 @@ export default function ChatPage() {
 
     try {
       setIsCreating(true);
-      const conversation =
-        await chatService.createConversation(searchResult._id);
+
+      const conversation = await chatService.createConversation(
+        getId(searchResult)
+      );
 
       setConversations((current) => [
         conversation,
-        ...current.filter((item) => item._id !== conversation._id)
+        ...current.filter(
+          (item) => getId(item) !== getId(conversation)
+        )
       ]);
+
       handleSelectConversation(conversation);
       handleBackToChats();
     } catch (error) {
@@ -606,6 +717,352 @@ export default function ChatPage() {
     }
   };
 
+  // --------------------------------
+  // GROUP CREATION
+  // --------------------------------
+
+  const openCreateGroup = () => {
+    setShowCreateGroup(true);
+    setShowNewContact(false);
+    setShowGroupDetails(false);
+    setGroupName("");
+    setGroupSearchEmail("");
+    setGroupSearchResult(null);
+    setGroupMembers([]);
+    setGroupError("");
+  };
+
+  const closeCreateGroup = () => {
+    setShowCreateGroup(false);
+    setGroupError("");
+  };
+
+  const handleGroupMemberSearch = async (event) => {
+    event.preventDefault();
+
+    setGroupSearchResult(null);
+    setGroupError("");
+
+    const email = groupSearchEmail.trim();
+
+    if (!email) {
+      setGroupError("Enter a member email address");
+      return;
+    }
+
+    try {
+      setIsSearching(true);
+
+      const foundUser = await searchUserByEmail(email);
+
+      if (getId(foundUser) === currentUserId) {
+        setGroupError("You are already the group creator");
+        return;
+      }
+
+      if (groupMembers.some((member) => getId(member) === getId(foundUser))) {
+        setGroupError("This member is already selected");
+        return;
+      }
+
+      setGroupSearchResult(foundUser);
+    } catch (error) {
+      setGroupError(
+        error.response?.data?.message || "Unable to find this user"
+      );
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const addSelectedGroupMember = () => {
+    if (!groupSearchResult) return;
+
+    setGroupMembers((current) => [
+      ...current,
+      groupSearchResult
+    ]);
+
+    setGroupSearchResult(null);
+    setGroupSearchEmail("");
+    setGroupError("");
+  };
+
+  const removeSelectedGroupMember = (memberId) => {
+    setGroupMembers((current) =>
+      current.filter((member) => getId(member) !== memberId)
+    );
+  };
+
+  const handleCreateGroup = async (event) => {
+    event.preventDefault();
+
+    if (!groupName.trim()) {
+      setGroupError("Enter a group name");
+      return;
+    }
+
+    if (groupMembers.length < 1) {
+      setGroupError("Add at least one other member");
+      return;
+    }
+
+    try {
+      setIsCreatingGroup(true);
+      setGroupError("");
+
+      const conversation = await chatService.createGroupConversation(
+        groupName.trim(),
+        groupMembers.map((member) => getId(member))
+      );
+
+      setConversations((current) => [
+        conversation,
+        ...current.filter(
+          (item) => getId(item) !== getId(conversation)
+        )
+      ]);
+
+      closeCreateGroup();
+      handleSelectConversation(conversation);
+    } catch (error) {
+      setGroupError(
+        error.response?.data?.message || "Unable to create group"
+      );
+    } finally {
+      setIsCreatingGroup(false);
+    }
+  };
+
+  // --------------------------------
+  // GROUP DETAILS AND MANAGEMENT
+  // --------------------------------
+
+  const openGroupDetails = async () => {
+    if (!selectedConversation || !isGroup) return;
+
+    setShowGroupDetails(true);
+    setGroupDetailsError("");
+    setGroupMemberError("");
+    setIsLoadingGroupDetails(true);
+
+    try {
+      const details = await chatService.getGroupDetails(
+        getId(selectedConversation)
+      );
+
+      setGroupDetails(details);
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message ||
+          "Unable to load group details"
+      );
+    } finally {
+      setIsLoadingGroupDetails(false);
+    }
+  };
+
+  const refreshGroupDetails = async () => {
+    if (!selectedConversation) return;
+
+    const details = await chatService.getGroupDetails(
+      getId(selectedConversation)
+    );
+
+    setGroupDetails(details);
+    updateConversationInState(details);
+  };
+
+  const handleUpdateGroupName = async () => {
+    if (!groupDetails || !isGroupAdmin) return;
+
+    const nextName = window.prompt(
+      "Enter the new group name",
+      groupDetails.groupName || selectedConversation.groupName || ""
+    );
+
+    if (nextName === null || !nextName.trim()) return;
+
+    try {
+      setGroupActionLoading(true);
+
+      const updated = await chatService.updateGroupDetails(
+        getId(selectedConversation),
+        { groupName: nextName.trim() }
+      );
+
+      setGroupDetails(updated);
+      updateConversationInState(updated);
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message || "Unable to update group name"
+      );
+    } finally {
+      setGroupActionLoading(false);
+    }
+  };
+
+  const handleGroupMemberSearchForAdd = async (event) => {
+    event.preventDefault();
+
+    setGroupMemberError("");
+    setGroupMemberSearchResult(null);
+
+    const email = groupMemberEmail.trim();
+
+    if (!email) {
+      setGroupMemberError("Enter an email address");
+      return;
+    }
+
+    try {
+      setIsSearching(true);
+
+      const foundUser = await searchUserByEmail(email);
+
+      const existingMembers =
+        groupDetails?.participants || selectedConversation?.participants || [];
+
+      if (
+        existingMembers.some(
+          (participant) => getId(participant) === getId(foundUser)
+        )
+      ) {
+        setGroupMemberError("This user is already in the group");
+        return;
+      }
+
+      setGroupMemberSearchResult(foundUser);
+    } catch (error) {
+      setGroupMemberError(
+        error.response?.data?.message || "Unable to find this user"
+      );
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleAddGroupMember = async () => {
+    if (!groupMemberSearchResult || !isGroupAdmin) return;
+
+    try {
+      setGroupActionLoading(true);
+      setGroupMemberError("");
+
+      await chatService.addGroupMembers(
+        getId(selectedConversation),
+        [getId(groupMemberSearchResult)]
+      );
+
+      setGroupMemberSearchResult(null);
+      setGroupMemberEmail("");
+
+      await refreshGroupDetails();
+    } catch (error) {
+      setGroupMemberError(
+        error.response?.data?.message || "Unable to add member"
+      );
+    } finally {
+      setGroupActionLoading(false);
+    }
+  };
+
+  const handleRemoveGroupMember = async (member) => {
+    if (!isGroupAdmin || !member) return;
+
+    if (
+      !window.confirm(
+        `Remove ${member.name || "this member"} from the group?`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setGroupActionLoading(true);
+      setGroupDetailsError("");
+
+      await chatService.removeGroupMember(
+        getId(selectedConversation),
+        getId(member)
+      );
+
+      await refreshGroupDetails();
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message || "Unable to remove member"
+      );
+    } finally {
+      setGroupActionLoading(false);
+    }
+  };
+
+  const handleToggleAdmin = async (member) => {
+    if (!isGroupAdmin || !member) return;
+
+    const currentlyAdmin = currentGroupAdmins.some(
+      (admin) => getId(admin) === getId(member)
+    );
+
+    try {
+      setGroupActionLoading(true);
+      setGroupDetailsError("");
+
+      await chatService.updateGroupAdmin(
+        getId(selectedConversation),
+        getId(member),
+        !currentlyAdmin
+      );
+
+      await refreshGroupDetails();
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message ||
+          "Unable to update group administrator"
+      );
+    } finally {
+      setGroupActionLoading(false);
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!selectedConversation || !isGroup) return;
+
+    if (!window.confirm("Are you sure you want to leave this group?")) {
+      return;
+    }
+
+    try {
+      setGroupActionLoading(true);
+      setGroupDetailsError("");
+
+      await chatService.leaveGroup(getId(selectedConversation));
+
+      setConversations((current) =>
+        current.filter(
+          (conversation) =>
+            getId(conversation) !== getId(selectedConversation)
+        )
+      );
+
+      setSelectedConversation(null);
+      selectedConversationRef.current = null;
+      setMessages([]);
+      setGroupDetails(null);
+      setShowGroupDetails(false);
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message || "Unable to leave group"
+      );
+    } finally {
+      setGroupActionLoading(false);
+    }
+  };
+
+  // --------------------------------
+  // MESSAGE HANDLERS
+  // --------------------------------
+
   const handleTextChange = (event) => {
     const value = event.target.value;
 
@@ -617,14 +1074,14 @@ export default function ChatPage() {
     if (!socket || !conversation) return;
 
     if (!value.trim()) {
-      stopTyping(conversation._id);
+      stopTyping(getId(conversation));
       return;
     }
 
     if (!typingStartedRef.current) {
-      socket.emit("typing:start", conversation._id);
+      socket.emit("typing:start", getId(conversation));
       typingStartedRef.current = true;
-      typingConversationIdRef.current = conversation._id;
+      typingConversationIdRef.current = getId(conversation);
     }
 
     if (typingTimeoutRef.current) {
@@ -634,9 +1091,7 @@ export default function ChatPage() {
     typingTimeoutRef.current = setTimeout(() => {
       const target = typingConversationIdRef.current;
 
-      if (target) {
-        socket.emit("typing:stop", target);
-      }
+      if (target) socket.emit("typing:stop", target);
 
       typingStartedRef.current = false;
       typingConversationIdRef.current = null;
@@ -647,7 +1102,7 @@ export default function ChatPage() {
   const handleStartEdit = (message) => {
     if (message.deletedForEveryone) return;
 
-    setEditingMessageId(message._id);
+    setEditingMessageId(getId(message));
     setMessageText(message.text || "");
     setMessageError("");
   };
@@ -659,20 +1114,19 @@ export default function ChatPage() {
 
   const handleDeleteForMe = async (message) => {
     const conversation = selectedConversationRef.current;
-
     if (!conversation) return;
 
     try {
       await chatService.deleteMessageForMe(
-        conversation._id,
-        message._id
+        getId(conversation),
+        getId(message)
       );
 
       setMessages((current) =>
-        current.filter((item) => item._id !== message._id)
+        current.filter((item) => getId(item) !== getId(message))
       );
 
-      if (editingMessageId === message._id) {
+      if (editingMessageId === getId(message)) {
         handleCancelEdit();
       }
     } catch (error) {
@@ -684,19 +1138,18 @@ export default function ChatPage() {
 
   const handleDeleteForEveryone = async (message) => {
     const conversation = selectedConversationRef.current;
-
     if (!conversation) return;
 
     try {
       const updated = await chatService.deleteMessageForEveryone(
-        conversation._id,
-        message._id
+        getId(conversation),
+        getId(message)
       );
 
       updateMessageInList(updated);
       updateConversationMessage(updated);
 
-      if (editingMessageId === message._id) {
+      if (editingMessageId === getId(message)) {
         handleCancelEdit();
       }
     } catch (error) {
@@ -717,14 +1170,14 @@ export default function ChatPage() {
     if (editingMessageId) {
       if (isSavingEdit) return;
 
-      stopTyping(conversation._id);
+      stopTyping(getId(conversation));
 
       try {
         setIsSavingEdit(true);
         setMessageError("");
 
         const updated = await chatService.editMessage(
-          conversation._id,
+          getId(conversation),
           editingMessageId,
           text
         );
@@ -746,22 +1199,23 @@ export default function ChatPage() {
 
     if (isSending) return;
 
-    stopTyping(conversation._id);
+    stopTyping(getId(conversation));
 
     try {
       setIsSending(true);
       setMessageError("");
 
       const message = await chatService.sendMessage(
-        conversation._id,
+        getId(conversation),
         text
       );
 
       setMessages((current) =>
-        current.some((item) => item._id === message._id)
+        current.some((item) => getId(item) === getId(message))
           ? current
           : [...current, message]
       );
+
       setMessageText("");
 
       setSelectedConversation((current) =>
@@ -773,9 +1227,10 @@ export default function ChatPage() {
             }
           : current
       );
+
       setConversations((current) =>
         current.map((item) =>
-          item._id === conversation._id
+          getId(item) === getId(conversation)
             ? {
                 ...item,
                 lastMessage: message,
@@ -793,6 +1248,10 @@ export default function ChatPage() {
     }
   };
 
+  // --------------------------------
+  // MEDIA HANDLERS
+  // --------------------------------
+
   const handleUploadMedia = async (file) => {
     const conversation = selectedConversationRef.current;
 
@@ -808,12 +1267,12 @@ export default function ChatPage() {
       setMessageError("");
 
       const uploadedMessage = await chatService.uploadMedia(
-        conversation._id,
+        getId(conversation),
         file
       );
 
       setMessages((current) =>
-        current.some((item) => item._id === uploadedMessage._id)
+        current.some((item) => getId(item) === getId(uploadedMessage))
           ? current
           : [...current, uploadedMessage]
       );
@@ -830,7 +1289,7 @@ export default function ChatPage() {
 
       setConversations((current) =>
         current.map((item) =>
-          item._id === conversation._id
+          getId(item) === getId(conversation)
             ? {
                 ...item,
                 lastMessage: uploadedMessage,
@@ -841,11 +1300,13 @@ export default function ChatPage() {
       );
 
       setShowAttachmentPicker(false);
+      setShowVoiceRecorder(false);
+
       return uploadedMessage;
     } catch (error) {
-      const message =
-        error.response?.data?.message || "Unable to upload this file";
-      setMessageError(message);
+      setMessageError(
+        error.response?.data?.message || "Unable to upload this file"
+      );
       throw error;
     } finally {
       setIsUploadingMedia(false);
@@ -861,7 +1322,7 @@ export default function ChatPage() {
     try {
       await handleUploadMedia(file);
     } catch {
-      // The upload error is displayed in the chat error area.
+      // Upload error is displayed in the chat error area.
     }
   };
 
@@ -871,12 +1332,12 @@ export default function ChatPage() {
     if (!conversation || !message?._id) return;
 
     try {
-      setDownloadingMessageId(message._id);
+      setDownloadingMessageId(getId(message));
       setMessageError("");
 
       await chatService.downloadMedia(
-        conversation._id,
-        message._id,
+        getId(conversation),
+        getId(message),
         message.attachment?.fileName || "download"
       );
     } catch (error) {
@@ -896,12 +1357,13 @@ export default function ChatPage() {
     );
   }
 
-  const activeParticipant = selectedConversation
-    ? getOtherParticipant(selectedConversation, user.id)
-    : null;
+  // --------------------------------
+  // MAIN UI
+  // --------------------------------
 
   return (
     <main className="flex h-screen overflow-hidden bg-[#0b0b0b] text-white">
+      {/* LEFT NAVIGATION */}
       <aside className="hidden w-[72px] shrink-0 flex-col items-center justify-between border-r border-[#252525] bg-[#111111] py-5 md:flex">
         <div className="flex flex-col items-center gap-7">
           <button title="Chats" className="text-2xl text-white">
@@ -915,45 +1377,64 @@ export default function ChatPage() {
           </button>
         </div>
 
-        <div className="flex flex-col items-center gap-6">
-          <button
-            onClick={() => router.push("/profile")}
-            title="Profile"
-            className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-[#252525] text-lg font-semibold"
-          >
-            {user.avatar?.url ? (
-              <img
-                src={user.avatar.url}
-                alt="Profile"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              user.name?.charAt(0).toUpperCase()
-            )}
-          </button>
-        </div>
+        <button
+          onClick={() => router.push("/profile")}
+          title="Profile"
+          className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-[#252525] text-lg font-semibold"
+        >
+          {user.avatar?.url ? (
+            <img
+              src={user.avatar.url}
+              alt="Profile"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            user.name?.charAt(0).toUpperCase()
+          )}
+        </button>
       </aside>
 
       <section className="flex min-w-0 flex-1">
+        {/* CONVERSATION SIDEBAR */}
         <aside
-          className={`${selectedConversation ? "hidden md:flex" : "flex"} w-full min-w-0 shrink-0 flex-col border-r border-[#252525] bg-[#111111] md:w-[34%] md:min-w-[280px] md:max-w-[420px]`}
+          className={`${
+            selectedConversation ? "hidden md:flex" : "flex"
+          } w-full min-w-0 shrink-0 flex-col border-r border-[#252525] bg-[#111111] md:w-[34%] md:min-w-[280px] md:max-w-[420px]`}
         >
           <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-[#252525] px-5">
             {showNewContact ? (
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleBackToChats}
-                  title="Back to chats"
                   className="text-2xl text-gray-400 hover:text-white"
                 >
                   ←
                 </button>
                 <h1 className="text-xl font-semibold">New Contact</h1>
               </div>
+            ) : showCreateGroup ? (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={closeCreateGroup}
+                  className="text-2xl text-gray-400 hover:text-white"
+                >
+                  ←
+                </button>
+                <h1 className="text-xl font-semibold">Create Group</h1>
+              </div>
             ) : (
               <>
                 <h1 className="text-xl font-semibold">Chats</h1>
-                <div className="flex items-center gap-3">
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={openCreateGroup}
+                    title="Create Group"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-400 hover:bg-[#252525] hover:text-white"
+                  >
+                    👥
+                  </button>
+
                   <button
                     onClick={handleNewContact}
                     title="New Chat"
@@ -961,9 +1442,7 @@ export default function ChatPage() {
                   >
                     ✎
                   </button>
-                  <span className="hidden max-w-[110px] truncate text-sm text-gray-400 lg:block">
-                    {user.name}
-                  </span>
+
                   <button
                     onClick={handleLogout}
                     title="Logout"
@@ -976,7 +1455,8 @@ export default function ChatPage() {
             )}
           </header>
 
-          {showNewContact ? (
+          {/* NEW CONTACT */}
+          {showNewContact && (
             <div className="flex-1 overflow-y-auto p-5">
               <form onSubmit={handleSearchUser}>
                 <label
@@ -985,6 +1465,7 @@ export default function ChatPage() {
                 >
                   Email address
                 </label>
+
                 <input
                   id="contact-email"
                   type="email"
@@ -996,12 +1477,13 @@ export default function ChatPage() {
                   }}
                   placeholder="Enter email address"
                   required
-                  className="w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm text-white outline-none focus:border-green-500"
+                  className="w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm outline-none focus:border-green-500"
                 />
+
                 <button
                   type="submit"
                   disabled={isSearching}
-                  className="mt-4 w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                  className="mt-4 w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
                 >
                   {isSearching ? "Searching..." : "Search"}
                 </button>
@@ -1014,7 +1496,7 @@ export default function ChatPage() {
               {searchResult && (
                 <div className="mt-6 rounded-xl border border-[#303030] bg-[#191919] p-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-lg font-semibold">
+                    <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-lg font-semibold">
                       {searchResult.avatar?.url ? (
                         <img
                           src={searchResult.avatar.url}
@@ -1025,6 +1507,7 @@ export default function ChatPage() {
                         searchResult.name?.charAt(0).toUpperCase()
                       )}
                     </div>
+
                     <div className="min-w-0">
                       <h2 className="truncate text-sm font-semibold">
                         {searchResult.name}
@@ -1045,7 +1528,136 @@ export default function ChatPage() {
                 </div>
               )}
             </div>
-          ) : (
+          )}
+
+          {/* CREATE GROUP */}
+          {showCreateGroup && (
+            <div className="flex-1 overflow-y-auto p-5">
+              <form onSubmit={handleCreateGroup} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Group name
+                  </label>
+
+                  <input
+                    value={groupName}
+                    onChange={(event) => setGroupName(event.target.value)}
+                    placeholder="Enter group name"
+                    maxLength={100}
+                    required
+                    className="w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm outline-none focus:border-green-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm text-gray-300">
+                    Add members by email
+                  </label>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      value={groupSearchEmail}
+                      onChange={(event) => {
+                        setGroupSearchEmail(event.target.value);
+                        setGroupSearchResult(null);
+                        setGroupError("");
+                      }}
+                      placeholder="Member email"
+                      className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-3 text-sm outline-none focus:border-green-500"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={(event) =>
+                        handleGroupMemberSearch({
+                          preventDefault: () => {}
+                        })
+                      }
+                      disabled={isSearching}
+                      className="rounded-lg bg-[#303030] px-4 text-sm hover:bg-[#404040] disabled:opacity-50"
+                    >
+                      Search
+                    </button>
+                  </div>
+                </div>
+
+                {groupSearchResult && (
+                  <div className="flex items-center justify-between rounded-lg border border-[#333333] bg-[#1b1b1b] p-3">
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {groupSearchResult.name}
+                      </p>
+                      <p className="text-xs text-gray-400">
+                        {groupSearchResult.email}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={addSelectedGroupMember}
+                      className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold hover:bg-green-700"
+                    >
+                      Add
+                    </button>
+                  </div>
+                )}
+
+                {groupError && (
+                  <p className="text-sm text-red-400">{groupError}</p>
+                )}
+
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold text-gray-300">
+                    Selected members ({groupMembers.length})
+                  </h3>
+
+                  {groupMembers.length === 0 ? (
+                    <p className="text-xs text-gray-500">
+                      Add at least one other member to create a group.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {groupMembers.map((member) => (
+                        <div
+                          key={getId(member)}
+                          className="flex items-center justify-between rounded-lg bg-[#1c1c1c] p-3"
+                        >
+                          <div>
+                            <p className="text-sm">{member.name}</p>
+                            <p className="text-xs text-gray-500">
+                              {member.email}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              removeSelectedGroupMember(getId(member))
+                            }
+                            className="text-sm text-red-400 hover:text-red-300"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isCreatingGroup || groupMembers.length === 0}
+                  className="w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                >
+                  {isCreatingGroup ? "Creating group..." : "Create Group"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* CONVERSATION LIST */}
+          {!showNewContact && !showCreateGroup && (
             <div className="flex-1 overflow-y-auto">
               {isLoadingConversations ? (
                 <p className="p-5 text-sm text-gray-500">
@@ -1061,39 +1673,62 @@ export default function ChatPage() {
                 </div>
               ) : (
                 conversations.map((conversation) => {
+                  const group = isGroupConversation(conversation);
                   const participant = getOtherParticipant(
                     conversation,
-                    user.id
+                    currentUserId
                   );
+
+                  const title = group
+                    ? conversation.groupName || "Unnamed Group"
+                    : participant?.name || "Unknown User";
+
+                  const avatar = group
+                    ? conversation.groupImage
+                    : participant?.avatar?.url;
+
+                  const preview =
+                    getMessageText(conversation.lastMessage) ||
+                    (conversation.lastMessage?.messageType === "image"
+                      ? "📷 Photo"
+                      : conversation.lastMessage?.messageType === "video"
+                        ? "🎥 Video"
+                        : conversation.lastMessage?.messageType === "audio"
+                          ? "🎙 Voice message"
+                          : conversation.lastMessage?.messageType === "document"
+                            ? "📎 Document"
+                            : "Start a conversation");
 
                   return (
                     <button
-                      key={conversation._id}
-                      onClick={() =>
-                        handleSelectConversation(conversation)
-                      }
+                      key={getId(conversation)}
+                      onClick={() => handleSelectConversation(conversation)}
                       className={`flex w-full items-center gap-3 border-b border-[#252525] px-5 py-4 text-left hover:bg-[#1c1c1c] ${
-                        selectedConversation?._id === conversation._id
+                        getId(selectedConversation) === getId(conversation)
                           ? "bg-[#1c1c1c]"
                           : ""
                       }`}
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030]">
-                        {participant?.avatar?.url ? (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-lg font-semibold">
+                        {avatar ? (
                           <img
-                            src={participant.avatar.url}
-                            alt={participant.name}
+                            src={avatar}
+                            alt={title}
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          participant?.name?.charAt(0).toUpperCase()
+                          group
+                            ? "👥"
+                            : title.charAt(0).toUpperCase()
                         )}
                       </div>
+
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-3">
                           <h2 className="truncate text-sm font-semibold">
-                            {participant?.name}
+                            {title}
                           </h2>
+
                           {conversation.updatedAt && (
                             <span className="text-xs text-gray-500">
                               {new Date(
@@ -1105,17 +1740,10 @@ export default function ChatPage() {
                             </span>
                           )}
                         </div>
+
                         <p className="mt-1 truncate text-xs text-gray-500">
-                          {getMessageText(conversation.lastMessage) ||
-                            (conversation.lastMessage?.messageType === "image"
-                              ? "📷 Photo"
-                              : conversation.lastMessage?.messageType === "video"
-                                ? "🎥 Video"
-                                : conversation.lastMessage?.messageType === "audio"
-                                  ? "🎙 Voice message"
-                                  : conversation.lastMessage?.messageType === "document"
-                                    ? "📎 Document"
-                                    : "Start a conversation")}
+                          {group ? "👥 " : ""}
+                          {preview}
                         </p>
                       </div>
                     </button>
@@ -1126,44 +1754,290 @@ export default function ChatPage() {
           )}
         </aside>
 
+        {/* CHAT AREA */}
         <section
-          className={`${selectedConversation ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col bg-[#0b0b0b]`}
+          className={`${
+            selectedConversation ? "flex" : "hidden md:flex"
+          } min-w-0 flex-1 flex-col bg-[#0b0b0b]`}
         >
-          {selectedConversation && activeParticipant ? (
+          {selectedConversation ? (
             <>
+              {/* CHAT HEADER */}
               <header className="flex h-[70px] shrink-0 items-center gap-3 border-b border-[#252525] bg-[#111111] px-5">
                 <button
                   onClick={() => handleSelectConversation(null)}
-                  title="Back to chats"
                   className="text-2xl text-gray-400 md:hidden"
                 >
                   ←
                 </button>
-                <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#303030]">
-                  {activeParticipant.avatar?.url ? (
+
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030]">
+                  {isGroup ? (
+                    selectedConversation.groupImage ? (
+                      <img
+                        src={selectedConversation.groupImage}
+                        alt="Group"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span>👥</span>
+                    )
+                  ) : activeParticipant?.avatar?.url ? (
                     <img
                       src={activeParticipant.avatar.url}
                       alt={activeParticipant.name}
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    activeParticipant.name?.charAt(0).toUpperCase()
+                    activeParticipant?.name?.charAt(0).toUpperCase()
                   )}
                 </div>
-                <div>
-                  <h2 className="font-semibold">
-                    {activeParticipant.name}
+
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-semibold">
+                    {isGroup
+                      ? selectedConversation.groupName || "Unnamed Group"
+                      : activeParticipant?.name || "Unknown User"}
                   </h2>
-                  <p className="text-xs text-gray-500">
-                    {isTyping
-                      ? `${activeParticipant.name} is typing...`
-                      : onlineUserIds.has(activeParticipant._id)
-                        ? "Online"
-                        : "Offline"}
+
+                  <p className="truncate text-xs text-gray-500">
+                    {isGroup
+                      ? `${selectedConversation.participants?.length || 0} members`
+                      : isTyping
+                        ? `${activeParticipant?.name || "User"} is typing...`
+                        : onlineUserIds.has(getId(activeParticipant))
+                          ? "Online"
+                          : "Offline"}
                   </p>
                 </div>
+
+                {isGroup && (
+                  <button
+                    onClick={openGroupDetails}
+                    className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-300 hover:bg-[#333333]"
+                  >
+                    Group Info
+                  </button>
+                )}
               </header>
 
+              {/* GROUP DETAILS PANEL */}
+              {showGroupDetails && isGroup && (
+                <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
+                  <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#333333] bg-[#151515] p-5 shadow-2xl">
+                    <div className="mb-5 flex items-center justify-between">
+                      <h2 className="text-lg font-semibold">
+                        Group Information
+                      </h2>
+
+                      <button
+                        onClick={() => setShowGroupDetails(false)}
+                        className="text-xl text-gray-400 hover:text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    {isLoadingGroupDetails ? (
+                      <p className="text-sm text-gray-400">
+                        Loading group details...
+                      </p>
+                    ) : (
+                      <>
+                        <div className="mb-5 text-center">
+                          <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-3xl">
+                            {groupDetails?.groupImage ? (
+                              <img
+                                src={groupDetails.groupImage}
+                                alt="Group"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              "👥"
+                            )}
+                          </div>
+
+                          <h3 className="text-lg font-semibold">
+                            {groupDetails?.groupName ||
+                              selectedConversation.groupName}
+                          </h3>
+
+                          <p className="mt-1 text-xs text-gray-500">
+                            {groupDetails?.participants?.length ||
+                              selectedConversation.participants?.length ||
+                              0}{" "}
+                            members
+                          </p>
+
+                          {isGroupAdmin && (
+                            <button
+                              onClick={handleUpdateGroupName}
+                              disabled={groupActionLoading}
+                              className="mt-3 rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                            >
+                              Edit Group Name
+                            </button>
+                          )}
+                        </div>
+
+                        {groupDetailsError && (
+                          <p className="mb-3 text-sm text-red-400">
+                            {groupDetailsError}
+                          </p>
+                        )}
+
+                        {/* ADD MEMBERS */}
+                        {isGroupAdmin && (
+                          <div className="mb-5 border-t border-[#303030] pt-4">
+                            <h3 className="mb-3 text-sm font-semibold">
+                              Add Members
+                            </h3>
+
+                            <form
+                              onSubmit={handleGroupMemberSearchForAdd}
+                              className="flex gap-2"
+                            >
+                              <input
+                                type="email"
+                                value={groupMemberEmail}
+                                onChange={(event) => {
+                                  setGroupMemberEmail(event.target.value);
+                                  setGroupMemberSearchResult(null);
+                                  setGroupMemberError("");
+                                }}
+                                placeholder="Member email"
+                                className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#202020] px-3 py-2 text-sm outline-none focus:border-green-500"
+                              />
+
+                              <button
+                                type="submit"
+                                disabled={isSearching}
+                                className="rounded-lg bg-[#303030] px-3 text-xs hover:bg-[#404040]"
+                              >
+                                Search
+                              </button>
+                            </form>
+
+                            {groupMemberSearchResult && (
+                              <div className="mt-3 flex items-center justify-between rounded-lg bg-[#202020] p-3">
+                                <div>
+                                  <p className="text-sm">
+                                    {groupMemberSearchResult.name}
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    {groupMemberSearchResult.email}
+                                  </p>
+                                </div>
+
+                                <button
+                                  onClick={handleAddGroupMember}
+                                  disabled={groupActionLoading}
+                                  className="rounded-lg bg-green-600 px-3 py-2 text-xs hover:bg-green-700 disabled:opacity-50"
+                                >
+                                  Add
+                                </button>
+                              </div>
+                            )}
+
+                            {groupMemberError && (
+                              <p className="mt-2 text-xs text-red-400">
+                                {groupMemberError}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* MEMBERS */}
+                        <div className="border-t border-[#303030] pt-4">
+                          <h3 className="mb-3 text-sm font-semibold">
+                            Participants
+                          </h3>
+
+                          <div className="space-y-3">
+                            {(groupDetails?.participants ||
+                              selectedConversation.participants ||
+                              []).map((member) => {
+                              const memberId = getId(member);
+                              const isCurrentUser =
+                                memberId === currentUserId;
+
+                              const memberIsAdmin =
+                                currentGroupAdmins.some(
+                                  (admin) => getId(admin) === memberId
+                                );
+
+                              return (
+                                <div
+                                  key={memberId}
+                                  className="flex items-center gap-3"
+                                >
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030]">
+                                    {member.avatar?.url ? (
+                                      <img
+                                        src={member.avatar.url}
+                                        alt={member.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      member.name?.charAt(0).toUpperCase()
+                                    )}
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-sm">
+                                      {member.name}
+                                      {isCurrentUser ? " (You)" : ""}
+                                    </p>
+                                    <p className="text-xs text-gray-500">
+                                      {memberIsAdmin ? "Group Admin" : "Member"}
+                                    </p>
+                                  </div>
+
+                                  {isGroupAdmin && !isCurrentUser && (
+                                    <div className="flex flex-wrap justify-end gap-2">
+                                      <button
+                                        onClick={() =>
+                                          handleToggleAdmin(member)
+                                        }
+                                        disabled={groupActionLoading}
+                                        className="text-[11px] text-blue-400 hover:text-blue-300 disabled:opacity-50"
+                                      >
+                                        {memberIsAdmin
+                                          ? "Remove Admin"
+                                          : "Make Admin"}
+                                      </button>
+
+                                      <button
+                                        onClick={() =>
+                                          handleRemoveGroupMember(member)
+                                        }
+                                        disabled={groupActionLoading}
+                                        className="text-[11px] text-red-400 hover:text-red-300 disabled:opacity-50"
+                                      >
+                                        Remove
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={handleLeaveGroup}
+                          disabled={groupActionLoading}
+                          className="mt-6 w-full rounded-lg border border-red-800 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-400 hover:bg-red-900/40 disabled:opacity-50"
+                        >
+                          {groupActionLoading ? "Please wait..." : "Leave Group"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* MESSAGES */}
               <div className="relative min-h-0 flex-1">
                 <div
                   ref={messagesContainerRef}
@@ -1181,130 +2055,154 @@ export default function ChatPage() {
                           {messageError}
                         </p>
                       )}
-                      {messages.length === 0
-                        ? !messageError && (
-                            <p className="text-sm text-gray-500">
-                              Start the conversation
-                            </p>
-                          )
-                        : messages.map((message) => {
-                      const senderId = getSenderId(message);
-                      const isMine = senderId === user.id;
-                      const isDeleted = Boolean(
-                        message.deletedForEveryone
-                      );
-                      const status = getMessageStatus(message);
 
-                      return (
-                        <div
-                          key={message._id}
-                          className={`group mb-3 flex flex-col ${isMine ? "items-end" : "items-start"}`}
-                        >
-                          <div
-                            className={`max-w-[75%] rounded-lg px-4 py-2 text-sm ${
-                              isMine
-                                ? "bg-green-700 text-white"
-                                : "bg-[#242424] text-gray-100"
-                            }`}
-                          >
-                            {isDeleted ? (
-                              <p className="italic text-gray-400">
-                                This message was deleted.
-                              </p>
-                            ) : (
-                              <>
-                                {message.messageType &&
-                                  message.messageType !== "text" &&
-                                  message.attachment && (
-                                    <MessageAttachment
-                                      message={message}
-                                      onDownload={handleDownloadMedia}
-                                      downloading={
-                                        downloadingMessageId === message._id
-                                      }
-                                    />
-                                  )}
-                                {message.text && (
-                                  <p className="whitespace-pre-wrap break-words">
-                                    {message.text}
+                      {messages.length === 0 ? (
+                        !messageError && (
+                          <p className="text-sm text-gray-500">
+                            Start the conversation
+                          </p>
+                        )
+                      ) : (
+                        messages.map((message) => {
+                          const senderId = getSenderId(message);
+                          const isMine = senderId === currentUserId;
+                          const isDeleted = Boolean(
+                            message.deletedForEveryone
+                          );
+                          const status = getMessageStatus(message);
+
+                          const sender = message.sender;
+
+                          return (
+                            <div
+                              key={getId(message)}
+                              className={`group mb-3 flex flex-col ${
+                                isMine ? "items-end" : "items-start"
+                              }`}
+                            >
+                              <div
+                                className={`max-w-[75%] rounded-lg px-4 py-2 text-sm ${
+                                  isMine
+                                    ? "bg-green-700 text-white"
+                                    : "bg-[#242424] text-gray-100"
+                                }`}
+                              >
+                                {isGroup && !isMine && !isDeleted && (
+                                  <p className="mb-1 text-xs font-semibold text-green-400">
+                                    {sender?.name || "Group Member"}
                                   </p>
                                 )}
-                              </>
-                            )}
-                            <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-gray-300">
-                              {message.editedAt && !isDeleted && (
-                                <span className="italic text-gray-400">
-                                  Edited
-                                </span>
-                              )}
-                              <span>
-                                {new Date(
-                                  message.createdAt
-                                ).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit"
-                                })}
-                              </span>
-                              {isMine && !isDeleted && (
-                                <span
-                                  title={
-                                    status === "read"
-                                      ? "Seen"
-                                      : status === "delivered"
-                                        ? "Delivered"
-                                        : "Sent"
-                                  }
-                                  className={
-                                    status === "read"
-                                      ? "text-sky-400"
-                                      : "text-gray-300"
-                                  }
-                                >
-                                  {status === "sent" ? "✓" : "✓✓"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
 
-                          {!isDeleted && (
-                            <div
-                              className={`mt-1 flex gap-3 text-[11px] text-gray-500 ${isMine ? "justify-end" : "justify-start"}`}
-                            >
-                              {isMine && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleStartEdit(message)}
-                                  className="hover:text-gray-200"
+                                {isDeleted ? (
+                                  <p className="italic text-gray-400">
+                                    This message was deleted.
+                                  </p>
+                                ) : (
+                                  <>
+                                    {message.messageType &&
+                                      message.messageType !== "text" &&
+                                      message.attachment && (
+                                        <MessageAttachment
+                                          message={message}
+                                          onDownload={handleDownloadMedia}
+                                          downloading={
+                                            downloadingMessageId === getId(message)
+                                          }
+                                        />
+                                      )}
+
+                                    {message.text && (
+                                      <p className="whitespace-pre-wrap break-words">
+                                        {message.text}
+                                      </p>
+                                    )}
+                                  </>
+                                )}
+
+                                <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-gray-300">
+                                  {message.editedAt && !isDeleted && (
+                                    <span className="italic text-gray-400">
+                                      Edited
+                                    </span>
+                                  )}
+
+                                  <span>
+                                    {new Date(
+                                      message.createdAt
+                                    ).toLocaleTimeString([], {
+                                      hour: "2-digit",
+                                      minute: "2-digit"
+                                    })}
+                                  </span>
+
+                                  {isMine && !isDeleted && (
+                                    <span
+                                      title={
+                                        status === "read"
+                                          ? "Seen"
+                                          : status === "delivered"
+                                            ? "Delivered"
+                                            : "Sent"
+                                      }
+                                      className={
+                                        status === "read"
+                                          ? "text-sky-400"
+                                          : "text-gray-300"
+                                      }
+                                    >
+                                      {status === "sent" ? "✓" : "✓✓"}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {!isDeleted && (
+                                <div
+                                  className={`mt-1 flex gap-3 text-[11px] text-gray-500 ${
+                                    isMine ? "justify-end" : "justify-start"
+                                  }`}
                                 >
-                                  Edit
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteForMe(message)}
-                                className="hover:text-gray-200"
-                              >
-                                Delete for me
-                              </button>
-                              {isMine && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleDeleteForEveryone(message)
-                                  }
-                                  className="hover:text-red-400"
-                                >
-                                  Delete for everyone
-                                </button>
+                                  {isMine && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleStartEdit(message)
+                                      }
+                                      className="hover:text-gray-200"
+                                    >
+                                      Edit
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteForMe(message)
+                                    }
+                                    className="hover:text-gray-200"
+                                  >
+                                    Delete for me
+                                  </button>
+
+                                  {isMine && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleDeleteForEveryone(message)
+                                      }
+                                      className="hover:text-red-400"
+                                    >
+                                      Delete for everyone
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                      );
-                          })}
+                          );
+                        })
+                      )}
                     </>
                   )}
-                  <div ref={messagesEndRef} />
                 </div>
 
                 {hasNewMessages && (
@@ -1318,9 +2216,11 @@ export default function ChatPage() {
                 )}
               </div>
 
+              {/* EDITING BAR */}
               {editingMessageId && (
                 <div className="flex shrink-0 items-center justify-between border-t border-[#252525] bg-[#161616] px-4 py-2 text-xs text-gray-300">
                   <span>Editing message</span>
+
                   <button
                     type="button"
                     onClick={handleCancelEdit}
@@ -1331,6 +2231,7 @@ export default function ChatPage() {
                 </div>
               )}
 
+              {/* VOICE RECORDER */}
               {showVoiceRecorder ? (
                 <div className="shrink-0 border-t border-[#252525] bg-[#111111] p-4">
                   <VoiceRecorder
@@ -1340,6 +2241,7 @@ export default function ChatPage() {
                   />
                 </div>
               ) : (
+                /* MESSAGE INPUT */
                 <form
                   onSubmit={handleSendMessage}
                   className="flex shrink-0 items-center gap-3 border-t border-[#252525] bg-[#111111] p-4"
@@ -1363,6 +2265,7 @@ export default function ChatPage() {
                       >
                         📎
                       </button>
+
                       <button
                         type="button"
                         title="Record voice message"
@@ -1417,9 +2320,11 @@ export default function ChatPage() {
               <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-[#171717]">
                 <span className="text-5xl text-gray-600">◉</span>
               </div>
+
               <h2 className="text-2xl font-semibold text-gray-200">
                 Welcome to Exchango
               </h2>
+
               <p className="mt-3 text-sm text-gray-500">
                 Select a chat to start messaging.
               </p>
