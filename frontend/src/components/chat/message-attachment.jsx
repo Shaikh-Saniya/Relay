@@ -1,6 +1,34 @@
 
 "use client";
 
+import { useState } from "react";
+
+function StickerImage({ url }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+
+  if (!url || failedUrl === url) {
+    return (
+      <div
+        role="img"
+        aria-label="Sticker unavailable"
+        className="flex h-32 w-32 items-center justify-center rounded-lg border border-white/10 bg-black/20 p-2 text-center text-xs text-gray-400 sm:h-36 sm:w-36"
+      >
+        Sticker unavailable
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt="Sticker"
+      loading="lazy"
+      onError={() => setFailedUrl(url)}
+      className="h-32 w-32 object-contain sm:h-36 sm:w-36"
+    />
+  );
+}
+
 export default function MessageAttachment({
   message,
   onDownload,
@@ -28,14 +56,7 @@ export default function MessageAttachment({
   }
 
   if (message.messageType === "sticker") {
-    return (
-      <img
-        src={url}
-        alt="Sticker"
-        loading="lazy"
-        className="h-32 w-32 object-contain sm:h-36 sm:w-36"
-      />
-    );
+    return <StickerImage url={url} />;
   }
 
   const sizeLabel = `${(size / (1024 * 1024)).toFixed(2)} MB`;
