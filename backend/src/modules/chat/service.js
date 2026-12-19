@@ -394,17 +394,7 @@ const buildStickerAttachment = (sticker) => {
   };
 };
 
-export const sendMessage = async (
-  currentUserId,
-  conversationId,
-  text,
-  replyTo,
-  media
-) => {
-  if (!mongoose.isValidObjectId(conversationId)) {
-    throw new AppError(400, "Invalid conversation");
-  }
-
+export const buildMessageContent = (text, media) => {
   const hasText = typeof text === "string" && Boolean(text.trim());
   const hasGif = Boolean(media?.gif);
   const hasSticker = Boolean(media?.sticker);
@@ -445,6 +435,24 @@ export const sendMessage = async (
     attachment = buildStickerAttachment(media.sticker);
   }
 
+  return { messageText, messageType, attachment };
+};
+
+export const sendMessage = async (
+  currentUserId,
+  conversationId,
+  text,
+  replyTo,
+  media,
+  options = {}
+) => {
+  if (!mongoose.isValidObjectId(conversationId)) {
+    throw new AppError(400, "Invalid conversation");
+  }
+
+  const { messageText, messageType, attachment } =
+    buildMessageContent(text, media);
+
   const conversation = await Conversation.findOne({
     _id: conversationId,
     participants: currentUserId
@@ -465,7 +473,9 @@ export const sendMessage = async (
     text: messageText,
     messageType,
     attachment,
-    replyTo: replyTargetId
+    replyTo: replyTargetId,
+    scheduledMessage: options.scheduledMessageId || null,
+    idempotencyKey: options.idempotencyKey || null
   });
 
   await Conversation.findByIdAndUpdate(conversationId, {
@@ -475,7 +485,7 @@ export const sendMessage = async (
   return getPopulatedMessage(message._id);
 };
 
-const getPopulatedMessage = (messageId) =>
+export const getPopulatedMessage = (messageId) =>
   Message.findById(messageId)
     .populate(messagePopulate)
     .lean();

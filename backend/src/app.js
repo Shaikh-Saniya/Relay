@@ -11,6 +11,7 @@ import chatRoutes from "./modules/chat/routes.js";
 import contactRoutes from "./modules/contacts/contact.routes.js";
 import notificationRoutes from "./modules/notifications/routes.js";
 import statusRoutes from "./modules/status/routes.js";
+import broadcastRoutes from "./modules/broadcast/broadcast.routes.js";
 
 import { errorHandler } from "./middleware/error.js";
 
@@ -40,6 +41,7 @@ app.use("/api/chat", chatRoutes);
 app.use("/api/contacts", contactRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/statuses", statusRoutes);
+app.use("/api/broadcasts", broadcastRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

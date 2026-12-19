@@ -39,6 +39,13 @@ import {
   leaveGroupController,
   updateGroupAdminController
 } from "./controller.js";
+import {
+  createScheduledMessageController,
+  getScheduledMessagesController,
+  updateScheduledMessageController,
+  cancelScheduledMessageController,
+  retryScheduledMessageController
+} from "./scheduled-message.controller.js";
 
 const router = express.Router();
 
@@ -175,6 +182,35 @@ router.post(
 router.patch(
   "/conversations/:conversationId/group/admins/:userId",
   updateGroupAdminController
+);
+
+// --------------------------------
+// SCHEDULED MESSAGES
+// --------------------------------
+
+router.get(
+  "/scheduled-messages",
+  getScheduledMessagesController
+);
+
+router.post(
+  "/conversations/:conversationId/scheduled-messages",
+  createScheduledMessageController
+);
+
+router.patch(
+  "/scheduled-messages/:scheduledMessageId",
+  updateScheduledMessageController
+);
+
+router.post(
+  "/scheduled-messages/:scheduledMessageId/cancel",
+  cancelScheduledMessageController
+);
+
+router.post(
+  "/scheduled-messages/:scheduledMessageId/retry",
+  retryScheduledMessageController
 );
 
 

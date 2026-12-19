@@ -119,6 +119,16 @@ const messageSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Message",
       default: null
+    },
+    scheduledMessage: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ScheduledMessage",
+      default: null
+    },
+    idempotencyKey: {
+      type: String,
+      default: null,
+      trim: true
     }
   },
   { timestamps: true }
@@ -126,5 +136,23 @@ const messageSchema = new mongoose.Schema(
 
 messageSchema.index({ conversation: 1, createdAt: -1 });
 messageSchema.index({ conversation: 1, isPinned: 1, pinnedAt: -1 });
+messageSchema.index(
+  { scheduledMessage: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      scheduledMessage: { $type: "objectId" }
+    }
+  }
+);
+messageSchema.index(
+  { sender: 1, idempotencyKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      idempotencyKey: { $type: "string" }
+    }
+  }
+);
 
 export const Message = mongoose.model("Message", messageSchema);

@@ -11,6 +11,9 @@ import MessagePicker, {
   pushRecentSticker
 } from "@/components/chat/message-picker";
 import MessageSearch from "@/components/chat/message-search";
+import ScheduleMessageDialog from "@/components/chat/schedule-message-dialog";
+import ScheduledMessagesModal from "@/components/chat/scheduled-messages-modal";
+import BroadcastModal from "@/components/chat/broadcast-modal";
 import NotificationPanel from "@/components/notifications/notification-panel";
 import StatusList from "@/components/status/status-list";
 import StatusViewer from "@/components/status/status-viewer";
@@ -185,6 +188,13 @@ export default function ChatPage() {
   const [showArchived, setShowArchived] = useState(false);
   const [openConversationMenuId, setOpenConversationMenuId] = useState(null);
   const [preferenceLoadingId, setPreferenceLoadingId] = useState(null);
+
+  // Scheduled messages / broadcast state
+  const [showScheduleDialog, setShowScheduleDialog] = useState(false);
+  const [showScheduledMessages, setShowScheduledMessages] =
+    useState(false);
+  const [showBroadcastModal, setShowBroadcastModal] =
+    useState(false);
 
   // Status state
   const [showStatuses, setShowStatuses] = useState(false);
@@ -1127,6 +1137,7 @@ export default function ChatPage() {
       setPinningMessageId(null);
       setCopiedMessageId(null);
       setShowPicker(false);
+      setShowScheduleDialog(false);
       setMessageText("");
       setMessageError("");
       setHasNewMessages(false);
@@ -2383,6 +2394,29 @@ export default function ChatPage() {
     }
   };
 
+  const handleMessageScheduled = () => {
+    const conversation = selectedConversationRef.current;
+
+    if (conversation) {
+      stopTyping(getId(conversation));
+    }
+
+    setShowScheduleDialog(false);
+    setShowPicker(false);
+    setMessageText("");
+    setReplyTarget(null);
+    setMessageError("");
+  };
+
+  const handleBroadcastSent = async () => {
+    try {
+      const items = await chatService.getConversations();
+      setConversations(items);
+    } catch {
+      // The broadcast result is still shown; refresh is best-effort.
+    }
+  };
+
   // --------------------------------
   // MEDIA HANDLERS
   // --------------------------------
@@ -2916,6 +2950,26 @@ export default function ChatPage() {
 
           {!showNewContact && !showCreateGroup && !showMessageSearch && (
             <div className="shrink-0 border-b border-[#252525] p-3">
+              <div className="mb-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowScheduledMessages(true)}
+                  title="View scheduled messages"
+                  className="flex-1 rounded-lg bg-[#252525] px-2 py-2 text-[11px] font-medium text-gray-300 hover:bg-[#333333]"
+                >
+                  ⏰ Scheduled
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowBroadcastModal(true)}
+                  title="Send a broadcast message"
+                  className="flex-1 rounded-lg bg-[#252525] px-2 py-2 text-[11px] font-medium text-gray-300 hover:bg-[#333333]"
+                >
+                  📣 Broadcast
+                </button>
+              </div>
+
               <input
                 type="search"
                 value={conversationSearchQuery}
@@ -4350,6 +4404,26 @@ export default function ChatPage() {
                     className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#1c1c1c] px-4 py-3 text-sm text-white outline-none focus:border-green-500"
                   />
 
+                  {!editingMessageId && (
+                    <button
+                      type="button"
+                      title="Schedule this message"
+                      disabled={
+                        !messageText.trim() ||
+                        isSending ||
+                        isUploadingMedia
+                      }
+                      onClick={() => {
+                        setMessageError("");
+                        setShowPicker(false);
+                        setShowScheduleDialog(true);
+                      }}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                    >
+                      ⏰
+                    </button>
+                  )}
+
                   <button
                     type="submit"
                     disabled={
@@ -4424,6 +4498,37 @@ export default function ChatPage() {
         <StatusCreator
           onCreated={handleStatusCreated}
           onClose={() => setShowStatusCreator(false)}
+        />
+      )}
+
+      {showScheduledMessages && (
+        <ScheduledMessagesModal
+          currentUserId={currentUserId}
+          socket={socketInstance}
+          onClose={() => setShowScheduledMessages(false)}
+        />
+      )}
+
+      {showScheduleDialog && selectedConversation && (
+        <ScheduleMessageDialog
+          conversationId={selectedConversationId}
+          conversationTitle={
+            isGroup
+              ? selectedConversation.groupName || "Unnamed Group"
+              : activeParticipant?.name || "Conversation"
+          }
+          initialText={messageText}
+          replyToId={replyTarget ? getId(replyTarget) : undefined}
+          onClose={() => setShowScheduleDialog(false)}
+          onScheduled={handleMessageScheduled}
+        />
+      )}
+
+      {showBroadcastModal && (
+        <BroadcastModal
+          currentUserId={currentUserId}
+          onClose={() => setShowBroadcastModal(false)}
+          onSent={handleBroadcastSent}
         />
       )}
     </main>

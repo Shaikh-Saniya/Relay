@@ -262,6 +262,92 @@ export const chatService = {
   },
 
   // -------------------------------
+  // SCHEDULED MESSAGES
+  // -------------------------------
+
+  async getScheduledMessages() {
+    const response = await apiClient.get("/chat/scheduled-messages");
+
+    return response.data.scheduledMessages || [];
+  },
+
+  async createScheduledMessage(conversationId, payload) {
+    const response = await apiClient.post(
+      `/chat/conversations/${conversationId}/scheduled-messages`,
+      payload
+    );
+
+    return response.data.scheduledMessage;
+  },
+
+  async updateScheduledMessage(scheduledMessageId, updates) {
+    const response = await apiClient.patch(
+      `/chat/scheduled-messages/${scheduledMessageId}`,
+      updates
+    );
+
+    return response.data.scheduledMessage;
+  },
+
+  async cancelScheduledMessage(scheduledMessageId) {
+    const response = await apiClient.post(
+      `/chat/scheduled-messages/${scheduledMessageId}/cancel`
+    );
+
+    return response.data.scheduledMessage;
+  },
+
+  async retryScheduledMessage(scheduledMessageId) {
+    const response = await apiClient.post(
+      `/chat/scheduled-messages/${scheduledMessageId}/retry`
+    );
+
+    return response.data.scheduledMessage;
+  },
+
+  // -------------------------------
+  // BROADCAST MESSAGES
+  // -------------------------------
+
+  async getBroadcastLists() {
+    const response = await apiClient.get("/broadcasts/lists");
+
+    return response.data.lists || [];
+  },
+
+  async createBroadcastList(name, recipientIds) {
+    const response = await apiClient.post("/broadcasts/lists", {
+      name,
+      recipientIds
+    });
+
+    return response.data.list;
+  },
+
+  async updateBroadcastList(listId, updates) {
+    const response = await apiClient.patch(
+      `/broadcasts/lists/${listId}`,
+      updates
+    );
+
+    return response.data.list;
+  },
+
+  async deleteBroadcastList(listId) {
+    const response = await apiClient.delete(
+      `/broadcasts/lists/${listId}`
+    );
+
+    return response.data;
+  },
+
+  async sendBroadcast(payload) {
+    const response = await apiClient.post("/broadcasts/send", payload);
+
+    return response.data.broadcast;
+  },
+
+  // -------------------------------
   // MEDIA
   // -------------------------------
 

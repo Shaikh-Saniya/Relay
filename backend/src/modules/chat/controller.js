@@ -33,7 +33,7 @@ import {
   downloadChatAttachment
 } from "./media.service.js";
 import { searchGifs } from "./gif.service.js";
-import { createMessageNotifications } from "../notifications/service.js";
+import { deliverMessageToConversation } from "./delivery.js";
 
 const handleError = (error, res) => {
   console.error(error);
@@ -145,14 +145,7 @@ export const sendMessageController = async (req, res) => {
 
     const io = req.app.get("io");
 
-    if (io) {
-      io.to(`conversation:${req.params.conversationId}`).emit(
-        "message:new",
-        message
-      );
-    }
-
-    await createMessageNotifications(
+    await deliverMessageToConversation(
       io,
       req.params.conversationId,
       message
@@ -347,14 +340,7 @@ export const uploadChatMessageController = async (req, res) => {
 
     const io = req.app.get("io");
 
-    if (io) {
-      io.to(`conversation:${req.params.conversationId}`).emit(
-        "message:new",
-        message
-      );
-    }
-
-    await createMessageNotifications(
+    await deliverMessageToConversation(
       io,
       req.params.conversationId,
       message
