@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ const formatTime = (value) =>
     hour: "2-digit",
     minute: "2-digit",
     day: "numeric",
-    month: "short"
+    month: "short",
   });
 
 export default function StatusViewer({
@@ -20,11 +21,12 @@ export default function StatusViewer({
   currentUserId,
   onClose,
   onStatusDeleted,
-  onAddStatus
+  onAddStatus,
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [viewers, setViewers] = useState([]);
+  const [viewerCount, setViewerCount] = useState(0);
   const [isLoadingViewers, setIsLoadingViewers] = useState(false);
   const [showViewers, setShowViewers] = useState(false);
   const [viewersError, setViewersError] = useState("");
@@ -35,14 +37,42 @@ export default function StatusViewer({
 
   const statusList = group?.statuses || [];
 
-  // Derived clamp: stays valid when statuses are deleted or
-  // removed (e.g. expiry) while the viewer is open.
   const safeIndex = statusList.length
     ? Math.min(currentIndex, statusList.length - 1)
     : 0;
 
   const status = statusList[safeIndex];
   const statusId = status?._id;
+
+  // Keep the count synchronized with the status data.
+  useEffect(() => {
+    setViewerCount(status?.viewers?.length || 0);
+  }, [statusId, status?.viewers?.length]);
+
+  // Fetch the latest viewer count when opening your own status.
+  useEffect(() => {
+    if (!statusId || !group?.isMine) return;
+
+    let cancelled = false;
+
+    const fetchViewerCount = async () => {
+      try {
+        const result = await statusService.getViewers(statusId);
+
+        if (!cancelled) {
+          setViewerCount(result.length);
+        }
+      } catch (error) {
+        console.error("Failed to fetch status viewer count:", error);
+      }
+    };
+
+    fetchViewerCount();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [statusId, group?.isMine]);
 
   const goToNext = useCallback(() => {
     if (!group) return;
@@ -62,7 +92,7 @@ export default function StatusViewer({
     setProgress(0);
   }, [safeIndex]);
 
-  // Progress timer for the current status
+  // Progress timer for the current status.
   useEffect(() => {
     if (!statusId) return;
 
@@ -90,7 +120,7 @@ export default function StatusViewer({
     };
   }, [statusId, goToNext]);
 
-  // Record a view once per status for contacts' statuses
+  // Record a view once per status for contacts' statuses.
   useEffect(() => {
     if (!status || group?.isMine) return;
     if (recordedViewIdsRef.current.has(status._id)) return;
@@ -118,7 +148,9 @@ export default function StatusViewer({
 
     try {
       const result = await statusService.getViewers(status._id);
+
       setViewers(result);
+      setViewerCount(result.length);
     } catch (error) {
       setViewersError(
         error.response?.data?.message || "Unable to load viewers"
@@ -138,8 +170,6 @@ export default function StatusViewer({
     try {
       await statusService.deleteStatus(status._id);
 
-      // The parent removes this status from the open group and
-      // refreshes the list; the viewer closes only when none remain.
       onStatusDeleted(status._id);
     } catch {
       setViewersError("Unable to delete this status");
@@ -176,6 +206,7 @@ export default function StatusViewer({
             <p className="truncate text-sm font-semibold text-white">
               {group.isMine ? "My status" : group.user?.name}
             </p>
+
             <p className="text-xs text-gray-400">
               {formatTime(status.createdAt)}
             </p>
@@ -199,7 +230,7 @@ export default function StatusViewer({
                 onClick={handleToggleViewers}
                 className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20"
               >
-                👁 {status.viewers?.length || 0}
+                👁 {viewerCount}
               </button>
 
               <button
@@ -230,6 +261,7 @@ export default function StatusViewer({
           onClick={goToPrevious}
           className="absolute left-0 top-0 z-10 h-full w-1/3"
         />
+
         <button
           type="button"
           aria-label="Next status"
@@ -259,7 +291,7 @@ export default function StatusViewer({
             className="flex h-full w-full items-center justify-center p-8 text-center"
             style={{
               background:
-                "linear-gradient(135deg, #0b3d2e 0%, #121212 100%)"
+                "linear-gradient(135deg, #0b3d2e 0%, #121212 100%)",
             }}
           >
             <p className="whitespace-pre-wrap break-words text-2xl font-medium text-white">
@@ -275,6 +307,7 @@ export default function StatusViewer({
             <h3 className="text-sm font-semibold text-white">
               Viewed by
             </h3>
+
             <button
               type="button"
               onClick={() => setShowViewers(false)}
@@ -310,6 +343,7 @@ export default function StatusViewer({
                       viewer.user?.name?.charAt(0).toUpperCase()
                     )}
                   </div>
+
                   <div className="min-w-0">
                     <p className="truncate text-sm text-white">
                       {viewer.user?.name || "Unknown"}
@@ -317,6 +351,7 @@ export default function StatusViewer({
                         ? " (You)"
                         : ""}
                     </p>
+
                     <p className="text-[10px] text-gray-500">
                       {formatTime(viewer.viewedAt)}
                     </p>

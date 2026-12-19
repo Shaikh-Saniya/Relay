@@ -7,7 +7,9 @@ import { io } from "socket.io-client";
 import MessageAttachment from "@/components/chat/message-attachment";
 import VoiceRecorder from "@/components/chat/voice-recorder";
 import ReactionPicker from "@/components/chat/reaction-picker";
-import MessagePicker from "@/components/chat/message-picker";
+import MessagePicker, {
+  pushRecentSticker
+} from "@/components/chat/message-picker";
 import MessageSearch from "@/components/chat/message-search";
 import NotificationPanel from "@/components/notifications/notification-panel";
 import StatusList from "@/components/status/status-list";
@@ -42,6 +44,24 @@ const isNearBottom = (container) =>
 
 const isGroupConversation = (conversation) =>
   Boolean(conversation?.isGroup);
+
+const GIPHY_STICKER_UNAVAILABLE_MESSAGE =
+  "GIPHY stickers are available for browsing and previewing, but sending isn't enabled yet.";
+
+const isGiphyStickerPayload = (payload) => {
+  const sticker = payload?.sticker;
+
+  if (!sticker) return false;
+  if (sticker.provider === "giphy") return true;
+  if (typeof sticker.url !== "string") return false;
+
+  try {
+    const host = new URL(sticker.url).hostname.toLowerCase();
+    return host === "giphy.com" || host.endsWith(".giphy.com");
+  } catch {
+    return false;
+  }
+};
 
 export default function ChatPage() {
   const router = useRouter();
@@ -1415,6 +1435,13 @@ export default function ChatPage() {
 
     if (!conversation || isSending) return;
 
+    // GIPHY stickers are browse/preview only until persistence permission is
+    // confirmed; they must never be submitted to the message endpoint.
+    if (isGiphyStickerPayload(payload)) {
+      setMessageError(GIPHY_STICKER_UNAVAILABLE_MESSAGE);
+      return;
+    }
+
     stopTyping(getId(conversation));
 
     try {
@@ -1427,6 +1454,11 @@ export default function ChatPage() {
         replyTarget ? getId(replyTarget) : undefined,
         payload
       );
+
+      // Record sticker history only after the backend confirms the send.
+      if (payload?.sticker) {
+        pushRecentSticker(payload.sticker);
+      }
 
       setMessages((current) =>
         current.some((item) => getId(item) === getId(message))
