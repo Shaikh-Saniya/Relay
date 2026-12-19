@@ -18,6 +18,9 @@ import {
   editMessageController,
   deleteMessageForMeController,
   deleteMessageForEveryoneController,
+  getPinnedMessagesController,
+  pinMessageController,
+  unpinMessageController,
   markMessageDeliveredController,
   markMessagesReadController,
   reactToMessageController,
@@ -62,6 +65,11 @@ router.post(
   sendMessageController
 );
 
+router.get(
+  "/conversations/:conversationId/pinned-messages",
+  getPinnedMessagesController
+);
+
 router.post(
   "/conversations/:conversationId/media",
   uploadChatMedia,
@@ -86,6 +94,16 @@ router.patch(
 router.patch(
   "/conversations/:conversationId/messages/:messageId/reactions",
   reactToMessageController
+);
+
+router.patch(
+  "/conversations/:conversationId/messages/:messageId/pin",
+  pinMessageController
+);
+
+router.patch(
+  "/conversations/:conversationId/messages/:messageId/unpin",
+  unpinMessageController
 );
 
 router.patch(

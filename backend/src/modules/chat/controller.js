@@ -10,6 +10,9 @@ import {
   editMessage,
   deleteMessageForMe,
   deleteMessageForEveryone,
+  pinMessage,
+  unpinMessage,
+  getPinnedMessages,
   markMessageDelivered,
   markMessagesRead,
   reactToMessage,
@@ -222,6 +225,65 @@ export const deleteMessageForEveryoneController = async (req, res) => {
     if (io) {
       io.to(`conversation:${req.params.conversationId}`).emit(
         "message:deleted",
+        message
+      );
+    }
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const getPinnedMessagesController = async (req, res) => {
+  try {
+    const messages = await getPinnedMessages(
+      req.user.id,
+      req.params.conversationId
+    );
+
+    res.json({ success: true, messages });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const pinMessageController = async (req, res) => {
+  try {
+    const message = await pinMessage(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message:pinned",
+        message
+      );
+    }
+
+    res.json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const unpinMessageController = async (req, res) => {
+  try {
+    const message = await unpinMessage(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message:unpinned",
         message
       );
     }

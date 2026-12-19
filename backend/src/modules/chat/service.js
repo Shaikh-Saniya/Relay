@@ -604,6 +604,9 @@ export const deleteMessageForEveryone = async (
 
   message.deletedForEveryone = true;
   message.text = "This message was deleted.";
+  message.isPinned = false;
+  message.pinnedBy = null;
+  message.pinnedAt = null;
 
   await message.save();
 
@@ -1110,6 +1113,87 @@ export const reactToMessage = async (
     .lean();
 
   return updated.reactions || [];
+};
+
+// --------------------------------
+// MESSAGE PINNING
+// --------------------------------
+
+export const pinMessage = async (
+  currentUserId,
+  conversationId,
+  messageId
+) => {
+  await assertConversationMembership(currentUserId, conversationId);
+
+  const message = await getConversationMessage(
+    conversationId,
+    messageId
+  );
+
+  if (message.deletedForEveryone) {
+    throw new AppError(400, "Deleted messages cannot be pinned");
+  }
+
+  const hiddenForCurrentUser = Array.isArray(message.deletedFor)
+    ? message.deletedFor.some(
+        (userId) => userId.toString() === currentUserId.toString()
+      )
+    : false;
+
+  if (hiddenForCurrentUser) {
+    throw new AppError(404, "Message not found");
+  }
+
+  if (!message.isPinned) {
+    message.isPinned = true;
+    message.pinnedBy = currentUserId;
+    message.pinnedAt = new Date();
+
+    await message.save();
+  }
+
+  return getPopulatedMessage(message._id);
+};
+
+export const unpinMessage = async (
+  currentUserId,
+  conversationId,
+  messageId
+) => {
+  await assertConversationMembership(currentUserId, conversationId);
+
+  const message = await getConversationMessage(
+    conversationId,
+    messageId
+  );
+
+  if (message.isPinned) {
+    message.isPinned = false;
+    message.pinnedBy = null;
+    message.pinnedAt = null;
+
+    await message.save();
+  }
+
+  return getPopulatedMessage(message._id);
+};
+
+export const getPinnedMessages = async (
+  currentUserId,
+  conversationId
+) => {
+  await assertConversationMembership(currentUserId, conversationId);
+
+  return Message.find({
+    conversation: conversationId,
+    isPinned: true,
+    deletedForEveryone: false,
+    deletedFor: { $ne: currentUserId }
+  })
+    .populate(messagePopulate)
+    .sort({ pinnedAt: -1, createdAt: -1 })
+    .lean();
 };
 
 // --------------------------------

@@ -98,6 +98,19 @@ const messageSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    isPinned: {
+      type: Boolean,
+      default: false
+    },
+    pinnedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    pinnedAt: {
+      type: Date,
+      default: null
+    },
     reactions: {
       type: [reactionSchema],
       default: []
@@ -112,5 +125,6 @@ const messageSchema = new mongoose.Schema(
 );
 
 messageSchema.index({ conversation: 1, createdAt: -1 });
+messageSchema.index({ conversation: 1, isPinned: 1, pinnedAt: -1 });
 
 export const Message = mongoose.model("Message", messageSchema);

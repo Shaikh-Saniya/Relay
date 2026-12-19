@@ -154,6 +154,30 @@ export const chatService = {
     return response.data.messages;
   },
 
+  async getPinnedMessages(conversationId) {
+    const response = await apiClient.get(
+      `/chat/conversations/${conversationId}/pinned-messages`
+    );
+
+    return response.data.messages;
+  },
+
+  async pinMessage(conversationId, messageId) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/messages/${messageId}/pin`
+    );
+
+    return response.data.message;
+  },
+
+  async unpinMessage(conversationId, messageId) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/messages/${messageId}/unpin`
+    );
+
+    return response.data.message;
+  },
+
   async sendMessage(conversationId, text, replyTo, media) {
     const response = await apiClient.post(
       `/chat/conversations/${conversationId}/messages`,

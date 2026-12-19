@@ -45,6 +45,22 @@ const isNearBottom = (container) =>
 const isGroupConversation = (conversation) =>
   Boolean(conversation?.isGroup);
 
+const formatMessageDate = (value) => {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleString([], {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+};
+
 const CONVERSATION_FILTERS = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
@@ -151,6 +167,16 @@ export default function ChatPage() {
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
 
+  // Pinned messages state
+  const [pinnedMessages, setPinnedMessages] = useState([]);
+  const [showPinnedMessages, setShowPinnedMessages] = useState(false);
+  const [isLoadingPinnedMessages, setIsLoadingPinnedMessages] =
+    useState(false);
+  const [pinnedMessagesError, setPinnedMessagesError] = useState("");
+  const [pinningMessageId, setPinningMessageId] = useState(null);
+  const [openMessageMenuId, setOpenMessageMenuId] = useState(null);
+  const [copiedMessageId, setCopiedMessageId] = useState(null);
+
   // Connection state
   const [connectionState, setConnectionState] = useState("connected");
   const [socketInstance, setSocketInstance] = useState(null);
@@ -186,6 +212,8 @@ export default function ChatPage() {
   const pendingHighlightRef = useRef(null);
   const highlightTimeoutRef = useRef(null);
   const hasConnectedOnceRef = useRef(false);
+  const pinnedRequestIdRef = useRef(0);
+  const copyTimeoutRef = useRef(null);
 
   const selectedConversationId = getId(selectedConversation);
 
@@ -231,6 +259,112 @@ export default function ChatPage() {
       )
     );
   };
+
+  const updatePinnedMessageInList = (message) => {
+    if (!message?._id) return;
+
+    const messageId = getId(message);
+
+    setPinnedMessages((current) => {
+      if (!current.some((item) => getId(item) === messageId)) {
+        return current;
+      }
+
+      return current.map((item) =>
+        getId(item) === messageId ? { ...item, ...message } : item
+      );
+    });
+  };
+
+  // Apply a pin/unpin update to both the message list and the pinned
+  // section. Safe to call repeatedly for the same message/event.
+  const applyPinnedMessageState = (message) => {
+    if (!message?._id) return;
+
+    const messageId = getId(message);
+    const conversationId = getId(message.conversation);
+    const isPinned = Boolean(message.isPinned);
+
+    setMessages((current) =>
+      current.map((item) =>
+        getId(item) === messageId
+          ? {
+              ...item,
+              isPinned,
+              pinnedBy: message.pinnedBy ?? null,
+              pinnedAt: message.pinnedAt ?? null
+            }
+          : item
+      )
+    );
+
+    if (
+      !selectedConversationRef.current ||
+      getId(selectedConversationRef.current) !== conversationId
+    ) {
+      return;
+    }
+
+    if (isPinned && !message.deletedForEveryone) {
+      setPinnedMessages((current) => {
+        const existingIndex = current.findIndex(
+          (item) => getId(item) === messageId
+        );
+
+        const next =
+          existingIndex === -1
+            ? [message, ...current]
+            : current.map((item, index) =>
+                index === existingIndex
+                  ? { ...item, ...message }
+                  : item
+              );
+
+        return next.sort(
+          (first, second) =>
+            new Date(second.pinnedAt || second.createdAt || 0) -
+            new Date(first.pinnedAt || first.createdAt || 0)
+        );
+      });
+    } else {
+      setPinnedMessages((current) =>
+        current.filter((item) => getId(item) !== messageId)
+      );
+    }
+  };
+
+  const loadPinnedMessages = useCallback(async (conversationId) => {
+    const requestId = ++pinnedRequestIdRef.current;
+
+    if (!conversationId) {
+      setPinnedMessages([]);
+      setPinnedMessagesError("");
+      setIsLoadingPinnedMessages(false);
+      return;
+    }
+
+    setIsLoadingPinnedMessages(true);
+    setPinnedMessagesError("");
+
+    try {
+      const items = await chatService.getPinnedMessages(conversationId);
+
+      if (pinnedRequestIdRef.current !== requestId) return;
+
+      setPinnedMessages(Array.isArray(items) ? items : []);
+    } catch (error) {
+      if (pinnedRequestIdRef.current !== requestId) return;
+
+      setPinnedMessagesError(
+        error.response?.data?.message ||
+          "Unable to load pinned messages"
+      );
+    } finally {
+      if (pinnedRequestIdRef.current === requestId) {
+        setIsLoadingPinnedMessages(false);
+      }
+    }
+  }, []);
 
   const updateConversationMessage = (message) => {
     setConversations((current) =>
@@ -322,6 +456,10 @@ export default function ChatPage() {
     isAtBottomRef.current = atBottom;
 
     if (atBottom) setHasNewMessages(false);
+
+    if (openMessageMenuId !== null) {
+      setOpenMessageMenuId(null);
+    }
   };
 
   const scrollToMessage = (messageId) => {
@@ -352,6 +490,10 @@ export default function ChatPage() {
     return () => {
       if (highlightTimeoutRef.current) {
         clearTimeout(highlightTimeoutRef.current);
+      }
+
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
       }
     };
   }, []);
@@ -485,6 +627,8 @@ export default function ChatPage() {
             });
           })
           .catch(() => {});
+
+        loadPinnedMessages(conversationId);
       }
     });
 
@@ -624,11 +768,28 @@ export default function ChatPage() {
     socket.on("message:updated", (message) => {
       updateMessageInList(message);
       updateConversationMessage(message);
+      updatePinnedMessageInList(message);
     });
 
     socket.on("message:deleted", (message) => {
       updateMessageInList(message);
       updateConversationMessage(message);
+      applyPinnedMessageState(message);
+      setOpenMessageMenuId((current) =>
+        current === getId(message) ? null : current
+      );
+    });
+
+    socket.on("message:pinned", (message) => {
+      if (!message?._id) return;
+
+      applyPinnedMessageState(message);
+    });
+
+    socket.on("message:unpinned", (message) => {
+      if (!message?._id) return;
+
+      applyPinnedMessageState(message);
     });
 
     socket.on("message-reaction-updated", (payload) => {
@@ -676,6 +837,12 @@ export default function ChatPage() {
         setSelectedConversation(null);
         selectedConversationRef.current = null;
         setMessages([]);
+        pinnedRequestIdRef.current += 1;
+        setPinnedMessages([]);
+        setPinnedMessagesError("");
+        setIsLoadingPinnedMessages(false);
+        setShowPinnedMessages(false);
+        setOpenMessageMenuId(null);
         setShowGroupDetails(false);
         setGroupDetails(null);
       }
@@ -690,7 +857,7 @@ export default function ChatPage() {
       socketRef.current = null;
       setSocketInstance(null);
     };
-  }, [user?.id, user?._id]);
+  }, [user?.id, user?._id, loadPinnedMessages]);
 
   // Load messages when conversation changes
   useEffect(() => {
@@ -716,6 +883,12 @@ export default function ChatPage() {
       setMessages([]);
       previousMessageIdsRef.current = new Set();
       setHasNewMessages(false);
+      pinnedRequestIdRef.current += 1;
+      setPinnedMessages([]);
+      setPinnedMessagesError("");
+      setIsLoadingPinnedMessages(false);
+      setShowPinnedMessages(false);
+      setOpenMessageMenuId(null);
       return;
     }
 
@@ -728,6 +901,11 @@ export default function ChatPage() {
     shouldScrollToBottomRef.current = true;
     setIsLoadingMessages(true);
     setMessageError("");
+    setShowPinnedMessages(false);
+    setPinnedMessagesError("");
+    setOpenMessageMenuId(null);
+    setPinnedMessages([]);
+    loadPinnedMessages(selectedConversationId);
 
     socketRef.current?.emit("conversation:join", selectedConversationId);
 
@@ -859,7 +1037,7 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, [selectedConversationId]);
+  }, [selectedConversationId, loadPinnedMessages]);
 
   // Scroll behavior
   useEffect(() => {
@@ -940,6 +1118,14 @@ export default function ChatPage() {
       setReactPickerMessageId(null);
       setHighlightedMessageId(null);
       pendingHighlightRef.current = null;
+      pinnedRequestIdRef.current += 1;
+      setPinnedMessages([]);
+      setPinnedMessagesError("");
+      setIsLoadingPinnedMessages(false);
+      setShowPinnedMessages(false);
+      setOpenMessageMenuId(null);
+      setPinningMessageId(null);
+      setCopiedMessageId(null);
       setShowPicker(false);
       setMessageText("");
       setMessageError("");
@@ -1434,6 +1620,13 @@ export default function ChatPage() {
       setSelectedConversation(null);
       selectedConversationRef.current = null;
       setMessages([]);
+      pinnedRequestIdRef.current += 1;
+      setPinnedMessages([]);
+      setPinnedMessagesError("");
+      setIsLoadingPinnedMessages(false);
+      setShowPinnedMessages(false);
+      setOpenMessageMenuId(null);
+      setPinningMessageId(null);
       setGroupDetails(null);
       setShowGroupDetails(false);
     } catch (error) {
@@ -1541,6 +1734,182 @@ export default function ChatPage() {
 
   const handleCancelReply = () => {
     setReplyTarget(null);
+  };
+
+  // --------------------------------
+  // MESSAGE PINNING AND ACTIONS
+  // --------------------------------
+
+  const handleTogglePin = async (message) => {
+    const conversation = selectedConversationRef.current;
+    const messageId = getId(message);
+
+    if (!conversation || !messageId || pinningMessageId === messageId) {
+      return;
+    }
+
+    const wasPinned = Boolean(message.isPinned);
+
+    setOpenMessageMenuId(null);
+    setPinningMessageId(messageId);
+    setMessageError("");
+
+    try {
+      const updated = wasPinned
+        ? await chatService.unpinMessage(
+            getId(conversation),
+            messageId
+          )
+        : await chatService.pinMessage(
+            getId(conversation),
+            messageId
+          );
+
+      applyPinnedMessageState(updated);
+    } catch (error) {
+      setMessageError(
+        error.response?.data?.message ||
+          (wasPinned
+            ? "Unable to unpin message"
+            : "Unable to pin message")
+      );
+    } finally {
+      setPinningMessageId(null);
+    }
+  };
+
+  const handleCopyMessage = async (message) => {
+    const messageId = getId(message);
+    const content =
+      typeof message?.text === "string" && message.text.trim()
+        ? message.text
+        : message?.attachment?.url || "";
+
+    setOpenMessageMenuId(null);
+
+    if (!content) {
+      setMessageError("This message has no text to copy");
+      return;
+    }
+
+    try {
+      let copied = false;
+
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(content);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+
+      if (!copied) {
+        const textarea = document.createElement("textarea");
+        textarea.value = content;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand("copy");
+        textarea.remove();
+      }
+
+      if (!copied) {
+        throw new Error("Copy failed");
+      }
+
+      setMessageError("");
+      setCopiedMessageId(messageId);
+
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
+      }
+
+      copyTimeoutRef.current = setTimeout(() => {
+        setCopiedMessageId(null);
+        copyTimeoutRef.current = null;
+      }, 1500);
+    } catch {
+      setMessageError("Unable to copy this message");
+    }
+  };
+
+  const mergeMessagesPage = (pageItems) => {
+    setMessages((current) => {
+      const merged = new Map(
+        current.map((item) => [getId(item), item])
+      );
+
+      pageItems.forEach((item) => {
+        merged.set(getId(item), item);
+      });
+
+      return [...merged.values()].sort(
+        (first, second) =>
+          new Date(first.createdAt) - new Date(second.createdAt)
+      );
+    });
+  };
+
+  const jumpToPinnedMessage = async (message) => {
+    const conversation = selectedConversationRef.current;
+    const messageId = getId(message);
+
+    if (!conversation || !messageId) return;
+
+    setShowPinnedMessages(false);
+    setMessageError("");
+
+    if (
+      messages.some((item) => getId(item) === messageId) ||
+      messagesContainerRef.current?.querySelector(
+        `[data-message-id="${messageId}"]`
+      )
+    ) {
+      setTimeout(() => scrollToMessage(messageId), 50);
+      return;
+    }
+
+    const conversationId = getId(conversation);
+
+    try {
+      let found = false;
+
+      for (let page = 2; page <= 5 && !found; page += 1) {
+        const older = await chatService.getMessages(
+          conversationId,
+          page
+        );
+
+        if (!older.length) break;
+
+        mergeMessagesPage(older);
+        found = older.some((item) => getId(item) === messageId);
+      }
+
+      if (getId(selectedConversationRef.current) !== conversationId) {
+        return;
+      }
+
+      if (found) {
+        setTimeout(() => scrollToMessage(messageId), 150);
+      } else {
+        setMessageError(
+          "That pinned message is older than the loaded history"
+        );
+      }
+    } catch (error) {
+      if (getId(selectedConversationRef.current) !== conversationId) {
+        return;
+      }
+
+      setMessageError(
+        error.response?.data?.message ||
+          "Unable to load that message"
+      );
+    }
   };
 
   // --------------------------------
@@ -1871,6 +2240,8 @@ export default function ChatPage() {
     const conversation = selectedConversationRef.current;
     if (!conversation) return;
 
+    setOpenMessageMenuId(null);
+
     try {
       await chatService.deleteMessageForMe(
         getId(conversation),
@@ -1878,6 +2249,9 @@ export default function ChatPage() {
       );
 
       setMessages((current) =>
+        current.filter((item) => getId(item) !== getId(message))
+      );
+      setPinnedMessages((current) =>
         current.filter((item) => getId(item) !== getId(message))
       );
 
@@ -1895,6 +2269,8 @@ export default function ChatPage() {
     const conversation = selectedConversationRef.current;
     if (!conversation) return;
 
+    setOpenMessageMenuId(null);
+
     try {
       const updated = await chatService.deleteMessageForEveryone(
         getId(conversation),
@@ -1903,6 +2279,7 @@ export default function ChatPage() {
 
       updateMessageInList(updated);
       updateConversationMessage(updated);
+      applyPinnedMessageState(updated);
 
       if (editingMessageId === getId(message)) {
         handleCancelEdit();
@@ -1939,6 +2316,7 @@ export default function ChatPage() {
 
         updateMessageInList(updated);
         updateConversationMessage(updated);
+        updatePinnedMessageInList(updated);
         setEditingMessageId(null);
         setMessageText("");
       } catch (error) {
@@ -2915,6 +3293,39 @@ export default function ChatPage() {
                   </span>
                 )}
 
+                <button
+                  type="button"
+                  title="Pinned messages"
+                  aria-expanded={showPinnedMessages}
+                  onClick={() =>
+                    setShowPinnedMessages((current) => !current)
+                  }
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs ${
+                    showPinnedMessages
+                      ? "bg-green-600 text-white hover:bg-green-700"
+                      : "bg-[#252525] text-gray-300 hover:bg-[#333333]"
+                  }`}
+                >
+                  <span>📌</span>
+                  <span className="hidden sm:inline">Pinned</span>
+                  {pinnedMessages.length > 0 && (
+                    <span
+                      title={`${pinnedMessages.length} pinned message${
+                        pinnedMessages.length === 1 ? "" : "s"
+                      }`}
+                      className={`min-w-[18px] rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                        showPinnedMessages
+                          ? "bg-white/20 text-white"
+                          : "bg-green-600 text-white"
+                      }`}
+                    >
+                      {pinnedMessages.length > 99
+                        ? "99+"
+                        : pinnedMessages.length}
+                    </span>
+                  )}
+                </button>
+
                 {isGroup && (
                   <button
                     onClick={openGroupDetails}
@@ -2924,6 +3335,142 @@ export default function ChatPage() {
                   </button>
                 )}
               </header>
+
+              {/* PINNED MESSAGES PANEL */}
+              {showPinnedMessages && (
+                <div className="max-h-72 shrink-0 overflow-y-auto border-b border-[#252525] bg-[#141414] px-5 py-3">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Pinned messages
+                    </h3>
+
+                    <button
+                      type="button"
+                      title="Close pinned messages"
+                      onClick={() => setShowPinnedMessages(false)}
+                      className="text-sm text-gray-400 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {isLoadingPinnedMessages ? (
+                    <p className="text-xs text-gray-500">
+                      Loading pinned messages...
+                    </p>
+                  ) : pinnedMessagesError ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2">
+                      <p className="text-xs text-red-400">
+                        {pinnedMessagesError}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          loadPinnedMessages(selectedConversationId)
+                        }
+                        className="rounded-md bg-[#2a2a2a] px-2.5 py-1 text-[11px] text-gray-200 hover:bg-[#363636]"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : pinnedMessages.length === 0 ? (
+                    <p className="text-xs text-gray-500">
+                      No pinned messages in this conversation yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {pinnedMessages.map((pinnedMessage) => {
+                        const pinnedId = getId(pinnedMessage);
+                        const pinnedSenderName =
+                          getId(pinnedMessage.sender) === currentUserId
+                            ? "You"
+                            : pinnedMessage.sender?.name ||
+                              "Unknown sender";
+                        const pinnedDate = formatMessageDate(
+                          pinnedMessage.createdAt
+                        );
+                        const pinnedText = pinnedMessage.text?.trim();
+                        const pinnedAttachment =
+                          pinnedMessage.attachment;
+                        const hasVisualAttachment =
+                          Boolean(pinnedAttachment?.url) &&
+                          ["image", "gif", "sticker"].includes(
+                            pinnedMessage.messageType
+                          );
+                        const pinnedMediaLabel =
+                          pinnedMessage.messageType === "image"
+                            ? "Photo"
+                            : pinnedMessage.messageType === "gif"
+                              ? "GIF"
+                              : pinnedMessage.messageType === "sticker"
+                                ? "Sticker"
+                                : pinnedMessage.messageType === "video"
+                                  ? "Video"
+                                  : pinnedMessage.messageType === "audio"
+                                    ? "Voice message"
+                                    : pinnedMessage.messageType ===
+                                        "document"
+                                      ? pinnedAttachment?.fileName ||
+                                        "Document"
+                                      : "";
+
+                        return (
+                          <button
+                            key={pinnedId}
+                            type="button"
+                            title="Jump to message"
+                            onClick={() =>
+                              jumpToPinnedMessage(pinnedMessage)
+                            }
+                            className="flex w-full items-start gap-3 rounded-lg border border-[#2a2a2a] bg-[#1b1b1b] p-3 text-left transition-colors hover:border-green-700 hover:bg-[#202020]"
+                          >
+                            {hasVisualAttachment && (
+                              <span
+                                role="img"
+                                aria-label={pinnedMediaLabel}
+                                className="h-10 w-10 shrink-0 rounded-md border border-white/10 bg-[#2a2a2a] bg-cover bg-center"
+                                style={{
+                                  backgroundImage: `url("${pinnedAttachment.url.replace(/"/g, "%22")}")`
+                                }}
+                              />
+                            )}
+
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-xs text-gray-100">
+                                {pinnedText ||
+                                  (pinnedMediaLabel
+                                    ? `${
+                                        pinnedMessage.messageType ===
+                                        "audio"
+                                          ? "🎙"
+                                          : pinnedMessage.messageType ===
+                                              "video"
+                                            ? "🎥"
+                                            : pinnedMessage.messageType ===
+                                                "document"
+                                              ? "📎"
+                                              : "🖼"
+                                      } ${pinnedMediaLabel}`
+                                    : "Pinned message")}
+                              </span>
+
+                              <span className="mt-1 block truncate text-[11px] text-gray-500">
+                                {pinnedSenderName}
+                                {pinnedDate ? ` · ${pinnedDate}` : ""}
+                              </span>
+                            </span>
+
+                            <span className="shrink-0 text-xs text-green-400">
+                              Jump →
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* GROUP DETAILS PANEL */}
               {showGroupDetails && isGroup && (
@@ -3339,6 +3886,18 @@ export default function ChatPage() {
                                   </p>
                                 )}
 
+                                {!isDeleted && message.isPinned && (
+                                  <p
+                                    className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${
+                                      isMine
+                                        ? "text-green-200"
+                                        : "text-green-400"
+                                    }`}
+                                  >
+                                    📌 Pinned
+                                  </p>
+                                )}
+
                                 {replyTo && !isDeleted && (
                                   <button
                                     type="button"
@@ -3537,6 +4096,119 @@ export default function ChatPage() {
                                       Delete for everyone
                                     </button>
                                   )}
+
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      title="Message actions"
+                                      aria-label="Message actions"
+                                      aria-haspopup="menu"
+                                      aria-expanded={
+                                        openMessageMenuId === messageId
+                                      }
+                                      onClick={() =>
+                                        setOpenMessageMenuId((current) =>
+                                          current === messageId
+                                            ? null
+                                            : messageId
+                                        )
+                                      }
+                                      className="rounded px-1 leading-none hover:text-gray-200"
+                                    >
+                                      ⋮
+                                    </button>
+
+                                    {openMessageMenuId === messageId && (
+                                      <>
+                                        <div
+                                          className="fixed inset-0 z-20"
+                                          onClick={() =>
+                                            setOpenMessageMenuId(null)
+                                          }
+                                        />
+
+                                        <div
+                                          role="menu"
+                                          className={`absolute bottom-full z-30 mb-1 w-44 rounded-lg border border-[#333333] bg-[#1c1c1c] py-1 text-left text-xs text-gray-300 shadow-2xl ${
+                                            isMine ? "right-0" : "left-0"
+                                          }`}
+                                        >
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                              setOpenMessageMenuId(null);
+                                              handleStartReply(message);
+                                            }}
+                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                          >
+                                            Reply
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            disabled={
+                                              pinningMessageId === messageId
+                                            }
+                                            onClick={() =>
+                                              handleTogglePin(message)
+                                            }
+                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a] disabled:opacity-50"
+                                          >
+                                            {pinningMessageId === messageId
+                                              ? message.isPinned
+                                                ? "Unpinning..."
+                                                : "Pinning..."
+                                              : message.isPinned
+                                                ? "Unpin Message"
+                                                : "Pin Message"}
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() =>
+                                              handleCopyMessage(message)
+                                            }
+                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                          >
+                                            {copiedMessageId === messageId
+                                              ? "Copied ✓"
+                                              : "Copy"}
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                              setOpenMessageMenuId(null);
+                                              handleDeleteForMe(message);
+                                            }}
+                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                          >
+                                            Delete for me
+                                          </button>
+
+                                          {isMine && (
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => {
+                                                setOpenMessageMenuId(null);
+                                                handleDeleteForEveryone(
+                                                  message
+                                                );
+                                              }}
+                                              className="block w-full px-4 py-2 text-left text-red-400 hover:bg-[#2a2a2a]"
+                                            >
+                                              Delete for everyone
+                                            </button>
+                                          )}
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
                               )}
                             </div>
