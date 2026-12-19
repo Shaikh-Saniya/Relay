@@ -255,11 +255,11 @@ export const validateReplyTarget = async (
   return original._id;
 };
 
-// Provider hosts allowed for URL-based media messages. GIFs stay on
-// the provider CDN (no re-upload); stickers are hosted on our own
-// Cloudinary account.
+// Provider hosts allowed for URL-based media messages. GIFs and GIPHY
+// stickers stay on the provider CDN (no re-upload); Cloudinary stickers
+// are hosted on our own Cloudinary account.
 const ALLOWED_GIF_HOSTS = ["giphy.com", "tenor.com", "tenorapis.com"];
-const ALLOWED_STICKER_HOSTS = ["cloudinary.com"];
+const ALLOWED_STICKER_HOSTS = ["cloudinary.com", "giphy.com"];
 
 const validateMediaUrl = (url, allowedHosts, label) => {
   if (typeof url !== "string" || !url.trim() || url.length > 2000) {
@@ -318,13 +318,16 @@ const buildStickerAttachment = (sticker) => {
     "Sticker"
   );
 
+  const host = new URL(url).hostname.toLowerCase();
+  const isGiphyUrl = host === "giphy.com" || host.endsWith(".giphy.com");
+
   return {
     url,
     publicId: null,
     fileName: "sticker",
-    mimeType: "image/png",
+    mimeType: isGiphyUrl ? "image/webp" : "image/png",
     size: null,
-    format: null
+    format: isGiphyUrl ? "webp" : null
   };
 };
 
