@@ -395,14 +395,13 @@ function GiphyStickerImage({ sticker, alt, className }) {
   );
 }
 
-function GiphyStickerCollection() {
+function GiphyStickerCollection({ onSendSticker }) {
   const [query, setQuery] = useState("");
   const [stickers, setStickers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState("");
   const [selectedSticker, setSelectedSticker] = useState(null);
-  const [notice, setNotice] = useState("");
 
   const requestIdRef = useRef(0);
   const debounceRef = useRef(null);
@@ -474,7 +473,6 @@ function GiphyStickerCollection() {
 
     setQuery(value);
     setSelectedSticker(null);
-    setNotice("");
 
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -500,12 +498,6 @@ function GiphyStickerCollection() {
   const handleRetry = () => {
     const lastRequest = lastRequestRef.current;
     runRequest(lastRequest.kind, lastRequest.query);
-  };
-
-  const handleGiphySendAttempt = () => {
-    setNotice(
-      "GIPHY stickers are available for browsing and previewing, but sending isn't enabled yet."
-    );
   };
 
   const trimmedQuery = query.trim();
@@ -537,25 +529,19 @@ function GiphyStickerCollection() {
               <p className="truncate text-sm font-semibold">
                 {selectedSticker.title || "GIPHY sticker"}
               </p>
-              <p className="mt-1 text-xs text-gray-400">
-                Preview only — GIPHY sticker sending isn&apos;t enabled yet.
-              </p>
 
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={handleGiphySendAttempt}
-                  className="rounded-lg bg-[#252525] px-3 py-2 text-xs font-semibold text-gray-300 hover:bg-[#333333]"
+                  onClick={() => onSendSticker?.(selectedSticker)}
+                  className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold hover:bg-green-700"
                 >
                   Send sticker
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedSticker(null);
-                    setNotice("");
-                  }}
+                  onClick={() => setSelectedSticker(null)}
                   className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-300 hover:bg-[#333333]"
                 >
                   Clear
@@ -563,15 +549,6 @@ function GiphyStickerCollection() {
               </div>
             </div>
           </div>
-
-          {notice && (
-            <p
-              role="status"
-              className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
-            >
-              {notice}
-            </p>
-          )}
         </div>
       )}
 
@@ -605,10 +582,7 @@ function GiphyStickerCollection() {
               key={sticker.id}
               type="button"
               title={sticker.title}
-              onClick={() => {
-                setSelectedSticker(sticker);
-                setNotice("");
-              }}
+              onClick={() => setSelectedSticker(sticker)}
               className={`flex aspect-square items-center justify-center rounded-lg p-1 hover:bg-[#2a2a2a] ${
                 selectedSticker?.id === sticker.id
                   ? "ring-2 ring-green-500"
@@ -715,7 +689,7 @@ function StickerTab({ onSendSticker }) {
         aria-label="GIPHY Stickers"
         className="border-t border-[#252525] pt-4"
       >
-        <GiphyStickerCollection />
+        <GiphyStickerCollection onSendSticker={onSendSticker} />
       </section>
     </div>
   );

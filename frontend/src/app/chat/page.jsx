@@ -45,24 +45,6 @@ const isNearBottom = (container) =>
 const isGroupConversation = (conversation) =>
   Boolean(conversation?.isGroup);
 
-const GIPHY_STICKER_UNAVAILABLE_MESSAGE =
-  "GIPHY stickers are available for browsing and previewing, but sending isn't enabled yet.";
-
-const isGiphyStickerPayload = (payload) => {
-  const sticker = payload?.sticker;
-
-  if (!sticker) return false;
-  if (sticker.provider === "giphy") return true;
-  if (typeof sticker.url !== "string") return false;
-
-  try {
-    const host = new URL(sticker.url).hostname.toLowerCase();
-    return host === "giphy.com" || host.endsWith(".giphy.com");
-  } catch {
-    return false;
-  }
-};
-
 export default function ChatPage() {
   const router = useRouter();
 
@@ -1434,13 +1416,6 @@ export default function ChatPage() {
     const conversation = selectedConversationRef.current;
 
     if (!conversation || isSending) return;
-
-    // GIPHY stickers are browse/preview only until persistence permission is
-    // confirmed; they must never be submitted to the message endpoint.
-    if (isGiphyStickerPayload(payload)) {
-      setMessageError(GIPHY_STICKER_UNAVAILABLE_MESSAGE);
-      return;
-    }
 
     stopTyping(getId(conversation));
 

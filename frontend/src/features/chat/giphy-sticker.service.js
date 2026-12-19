@@ -1,5 +1,6 @@
 // GIPHY Sticker requests are made directly from the browser as required by
-// GIPHY's API terms. No proxy, caching, persistence or URL rewriting is used.
+// GIPHY's API terms. Picker requests are not proxied, cached or rewritten,
+// and search/trending results are never persisted.
 const GIPHY_STICKER_TRENDING_URL =
   "https://api.giphy.com/v1/stickers/trending";
 const GIPHY_STICKER_SEARCH_URL =
@@ -48,6 +49,18 @@ const mapSticker = (item) => {
 
   if (!images || typeof images !== "object") return null;
 
+  const original = images.original;
+  let originalUrl = "";
+
+  if (isNonEmptyString(original?.webp)) {
+    originalUrl = original.webp;
+  } else if (
+    isNonEmptyString(original?.url) &&
+    /\.webp(?:$|[?#])/i.test(original.url)
+  ) {
+    originalUrl = original.url;
+  }
+
   let previewUrl = "";
   let width = null;
   let height = null;
@@ -73,11 +86,25 @@ const mapSticker = (item) => {
     }
   }
 
-  if (!previewUrl) return null;
+  const stickerUrl = originalUrl || previewUrl;
+
+  if (!stickerUrl) return null;
+
+  if (!previewUrl) {
+    previewUrl = stickerUrl;
+  }
+
+  if (!width || !height) {
+    width = Number(original?.width) || width;
+    height = Number(original?.height) || height;
+  }
 
   return {
-    id: isNonEmptyString(item?.id) ? item.id : previewUrl,
+    id: isNonEmptyString(item?.id) ? item.id : stickerUrl,
     title: isNonEmptyString(item?.title) ? item.title : "GIPHY sticker",
+    // Only the original WEBP URL is sent and persisted; previewUrl is
+    // used for picker thumbnails and is never saved to message records.
+    url: stickerUrl,
     previewUrl,
     width,
     height
