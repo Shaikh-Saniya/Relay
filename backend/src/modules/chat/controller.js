@@ -28,6 +28,7 @@ import {
   uploadChatMessage,
   downloadChatAttachment
 } from "./media.service.js";
+import { searchGifs } from "./gif.service.js";
 import { createMessageNotifications } from "../notifications/service.js";
 
 const handleError = (error, res) => {
@@ -134,7 +135,8 @@ export const sendMessageController = async (req, res) => {
       req.user.id,
       req.params.conversationId,
       req.body.text,
-      req.body.replyTo
+      req.body.replyTo,
+      req.body
     );
 
     const io = req.app.get("io");
@@ -153,6 +155,16 @@ export const sendMessageController = async (req, res) => {
     );
 
     res.status(201).json({ success: true, message });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const searchGifsController = async (req, res) => {
+  try {
+    const gifs = await searchGifs(req.query.q);
+
+    res.json({ success: true, gifs });
   } catch (error) {
     handleError(error, res);
   }

@@ -12,6 +12,32 @@ export default function MessageAttachment({
 
   const { url, fileName, mimeType, size } = attachment;
 
+  // GIFs and stickers are provider/app-hosted media: render them
+  // directly without the file footer and download button.
+  if (message.messageType === "gif") {
+    return (
+      <div className="mb-2 max-w-[280px] overflow-hidden rounded-lg">
+        <img
+          src={url}
+          alt={fileName || "GIF"}
+          loading="lazy"
+          className="max-h-64 w-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  if (message.messageType === "sticker") {
+    return (
+      <img
+        src={url}
+        alt="Sticker"
+        loading="lazy"
+        className="h-32 w-32 object-contain sm:h-36 sm:w-36"
+      />
+    );
+  }
+
   const sizeLabel = `${(size / (1024 * 1024)).toFixed(2)} MB`;
 
   return (

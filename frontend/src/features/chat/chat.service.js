@@ -128,13 +128,25 @@ export const chatService = {
     return response.data.messages;
   },
 
-  async sendMessage(conversationId, text, replyTo) {
+  async sendMessage(conversationId, text, replyTo, media) {
     const response = await apiClient.post(
       `/chat/conversations/${conversationId}/messages`,
-      { text, ...(replyTo ? { replyTo } : {}) }
+      {
+        text,
+        ...(replyTo ? { replyTo } : {}),
+        ...(media || {})
+      }
     );
 
     return response.data.message;
+  },
+
+  async searchGifs(query) {
+    const response = await apiClient.get("/chat/gif-search", {
+      params: { q: query }
+    });
+
+    return response.data.gifs;
   },
 
   async reactToMessage(conversationId, messageId, emoji) {

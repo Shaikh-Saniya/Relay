@@ -27,6 +27,10 @@ const getPreview = (message) => {
       return "🎥 Video";
     case "audio":
       return "🎙 Voice message";
+    case "gif":
+      return "🎞 GIF";
+    case "sticker":
+      return "⭐ Sticker";
     default:
       return "📎 Document";
   }

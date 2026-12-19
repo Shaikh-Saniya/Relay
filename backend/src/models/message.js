@@ -4,10 +4,13 @@ import mongoose from "mongoose";
 const attachmentSchema = new mongoose.Schema(
   {
     url: { type: String, required: true },
-    publicId: { type: String, required: true },
-    fileName: { type: String, required: true },
-    mimeType: { type: String, required: true },
-    size: { type: Number, required: true },
+    // publicId/fileName/size/mimeType describe files uploaded to
+    // Cloudinary. Provider-hosted media (GIFs) and app-hosted
+    // stickers only carry a URL, so these default to null.
+    publicId: { type: String, default: null },
+    fileName: { type: String, default: null },
+    mimeType: { type: String, default: null },
+    size: { type: Number, default: null },
     format: { type: String, default: null }
   },
   { _id: false }
@@ -49,7 +52,15 @@ const messageSchema = new mongoose.Schema(
 },
     messageType: {
       type: String,
-      enum: ["text", "image", "video", "document", "audio"],
+      enum: [
+        "text",
+        "image",
+        "video",
+        "document",
+        "audio",
+        "gif",
+        "sticker"
+      ],
       default: "text"
     },
     attachment: {

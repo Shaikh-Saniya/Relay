@@ -255,24 +255,128 @@ export const validateReplyTarget = async (
   return original._id;
 };
 
+// Provider hosts allowed for URL-based media messages. GIFs stay on
+// the provider CDN (no re-upload); stickers are hosted on our own
+// Cloudinary account.
+const ALLOWED_GIF_HOSTS = ["giphy.com", "tenor.com", "tenorapis.com"];
+const ALLOWED_STICKER_HOSTS = ["cloudinary.com"];
+
+const validateMediaUrl = (url, allowedHosts, label) => {
+  if (typeof url !== "string" || !url.trim() || url.length > 2000) {
+    throw new AppError(400, `Invalid ${label} URL`);
+  }
+
+  let parsed;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new AppError(400, `Invalid ${label} URL`);
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new AppError(400, `${label} URL must use HTTPS`);
+  }
+
+  const host = parsed.hostname.toLowerCase();
+
+  const isAllowed = allowedHosts.some(
+    (allowedHost) =>
+      host === allowedHost || host.endsWith(`.${allowedHost}`)
+  );
+
+  if (!isAllowed) {
+    throw new AppError(
+      400,
+      `${label} URL is not from an allowed provider`
+    );
+  }
+
+  return url;
+};
+
+const buildGifAttachment = (gif) => {
+  const url = validateMediaUrl(gif.url, ALLOWED_GIF_HOSTS, "GIF");
+
+  return {
+    url,
+    publicId: null,
+    fileName:
+      typeof gif.title === "string" && gif.title.trim()
+        ? gif.title.trim().slice(0, 100)
+        : "gif",
+    mimeType: "image/gif",
+    size: null,
+    format: "gif"
+  };
+};
+
+const buildStickerAttachment = (sticker) => {
+  const url = validateMediaUrl(
+    sticker.url,
+    ALLOWED_STICKER_HOSTS,
+    "Sticker"
+  );
+
+  return {
+    url,
+    publicId: null,
+    fileName: "sticker",
+    mimeType: "image/png",
+    size: null,
+    format: null
+  };
+};
+
 export const sendMessage = async (
   currentUserId,
   conversationId,
   text,
-  replyTo
+  replyTo,
+  media
 ) => {
   if (!mongoose.isValidObjectId(conversationId)) {
     throw new AppError(400, "Invalid conversation");
   }
 
-  if (typeof text !== "string" || !text.trim()) {
+  const hasText = typeof text === "string" && Boolean(text.trim());
+  const hasGif = Boolean(media?.gif);
+  const hasSticker = Boolean(media?.sticker);
+
+  const contentCount = [hasText, hasGif, hasSticker].filter(
+    Boolean
+  ).length;
+
+  if (contentCount === 0) {
     throw new AppError(400, "Message cannot be empty");
   }
 
-  const messageText = text.trim();
+  if (contentCount > 1) {
+    throw new AppError(
+      400,
+      "Send text, a GIF, or a sticker — not a mix"
+    );
+  }
 
-  if (messageText.length > 5000) {
-    throw new AppError(400, "Message cannot exceed 5000 characters");
+  let messageText = "";
+  let messageType = "text";
+  let attachment = null;
+
+  if (hasText) {
+    messageText = text.trim();
+
+    if (messageText.length > 5000) {
+      throw new AppError(
+        400,
+        "Message cannot exceed 5000 characters"
+      );
+    }
+  } else if (hasGif) {
+    messageType = "gif";
+    attachment = buildGifAttachment(media.gif);
+  } else {
+    messageType = "sticker";
+    attachment = buildStickerAttachment(media.sticker);
   }
 
   const conversation = await Conversation.findOne({
@@ -293,6 +397,8 @@ export const sendMessage = async (
     conversation: conversationId,
     sender: currentUserId,
     text: messageText,
+    messageType,
+    attachment,
     replyTo: replyTargetId
   });
 

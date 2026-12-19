@@ -7,6 +7,7 @@ import { io } from "socket.io-client";
 import MessageAttachment from "@/components/chat/message-attachment";
 import VoiceRecorder from "@/components/chat/voice-recorder";
 import ReactionPicker from "@/components/chat/reaction-picker";
+import MessagePicker from "@/components/chat/message-picker";
 import MessageSearch from "@/components/chat/message-search";
 import NotificationPanel from "@/components/notifications/notification-panel";
 import StatusList from "@/components/status/status-list";
@@ -111,6 +112,7 @@ export default function ChatPage() {
   const [replyTarget, setReplyTarget] = useState(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
 
   // Connection state
   const [connectionState, setConnectionState] = useState("connected");
@@ -130,6 +132,8 @@ export default function ChatPage() {
   const [showStatusCreator, setShowStatusCreator] = useState(false);
 
   const fileInputRef = useRef(null);
+  const messageInputRef = useRef(null);
+  const pendingCaretRef = useRef(null);
   const socketRef = useRef(null);
   const selectedConversationRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -167,7 +171,11 @@ export default function ChatPage() {
             ? "🎥 Video"
             : replyTarget.messageType === "audio"
               ? "🎙 Voice message"
-              : "📎 Document"
+              : replyTarget.messageType === "gif"
+                ? "🎞 GIF"
+                : replyTarget.messageType === "sticker"
+                  ? "⭐ Sticker"
+                  : "📎 Document"
     : "";
 
   const currentGroupAdmins =
@@ -838,6 +846,7 @@ export default function ChatPage() {
       setReactPickerMessageId(null);
       setHighlightedMessageId(null);
       pendingHighlightRef.current = null;
+      setShowPicker(false);
       setMessageText("");
       setMessageError("");
       setHasNewMessages(false);
@@ -1370,6 +1379,95 @@ export default function ChatPage() {
   };
 
   // --------------------------------
+  // EMOJI / GIF / STICKER PICKER
+  // --------------------------------
+
+  const handleInsertEmoji = (emoji) => {
+    const input = messageInputRef.current;
+    const current = messageText;
+
+    const start = input?.selectionStart ?? current.length;
+    const end = input?.selectionEnd ?? current.length;
+
+    setMessageText(current.slice(0, start) + emoji + current.slice(end));
+    pendingCaretRef.current = start + emoji.length;
+
+    if (input) {
+      input.focus();
+    }
+  };
+
+  // Restore the caret position after an emoji insertion re-render.
+  useEffect(() => {
+    const input = messageInputRef.current;
+
+    if (input && pendingCaretRef.current !== null) {
+      const position = pendingCaretRef.current;
+      pendingCaretRef.current = null;
+
+      input.focus();
+      input.setSelectionRange(position, position);
+    }
+  });
+
+  const handleSendPickerMedia = async (payload) => {
+    const conversation = selectedConversationRef.current;
+
+    if (!conversation || isSending) return;
+
+    stopTyping(getId(conversation));
+
+    try {
+      setIsSending(true);
+      setMessageError("");
+
+      const message = await chatService.sendMessage(
+        getId(conversation),
+        undefined,
+        replyTarget ? getId(replyTarget) : undefined,
+        payload
+      );
+
+      setMessages((current) =>
+        current.some((item) => getId(item) === getId(message))
+          ? current
+          : [...current, message]
+      );
+
+      setReplyTarget(null);
+      setShowPicker(false);
+
+      setSelectedConversation((current) =>
+        current
+          ? {
+              ...current,
+              lastMessage: message,
+              updatedAt: message.createdAt
+            }
+          : current
+      );
+
+      setConversations((current) =>
+        current.map((item) =>
+          getId(item) === getId(conversation)
+            ? {
+                ...item,
+                lastMessage: message,
+                updatedAt: message.createdAt
+              }
+            : item
+        )
+      );
+    } catch (error) {
+      setMessageError(
+        error.response?.data?.message || "Unable to send message"
+      );
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // --------------------------------
   // ARCHIVE AND MUTE
   // --------------------------------
 
@@ -1841,9 +1939,13 @@ export default function ChatPage() {
           ? "🎥 Video"
           : conversation.lastMessage?.messageType === "audio"
             ? "🎙 Voice message"
-            : conversation.lastMessage?.messageType === "document"
-              ? "📎 Document"
-              : "Start a conversation");
+            : conversation.lastMessage?.messageType === "gif"
+              ? "🎞 GIF"
+              : conversation.lastMessage?.messageType === "sticker"
+                ? "⭐ Sticker"
+                : conversation.lastMessage?.messageType === "document"
+                  ? "📎 Document"
+                  : "Start a conversation");
 
     const isMenuOpen = openConversationMenuId === conversationId;
     const isPreferenceLoading = preferenceLoadingId === conversationId;
@@ -2787,8 +2889,15 @@ export default function ChatPage() {
                                     ? "🎥 Video"
                                     : replyTo.messageType === "audio"
                                       ? "🎙 Voice message"
-                                      : "📎 Document"
+                                      : replyTo.messageType === "gif"
+                                        ? "🎞 GIF"
+                                        : replyTo.messageType === "sticker"
+                                          ? "⭐ Sticker"
+                                          : "📎 Document"
                             : "";
+
+                          const isStickerMessage =
+                            message.messageType === "sticker" && !isDeleted;
 
                           return (
                             <div
@@ -2803,10 +2912,14 @@ export default function ChatPage() {
                               }`}
                             >
                               <div
-                                className={`max-w-[75%] rounded-lg px-4 py-2 text-sm ${
-                                  isMine
-                                    ? "bg-green-700 text-white"
-                                    : "bg-[#242424] text-gray-100"
+                                className={`max-w-[75%] rounded-lg text-sm ${
+                                  isStickerMessage
+                                    ? "bg-transparent"
+                                    : `px-4 py-2 ${
+                                        isMine
+                                          ? "bg-green-700 text-white"
+                                          : "bg-[#242424] text-gray-100"
+                                      }`
                                 } ${
                                   isHighlighted
                                     ? "ring-2 ring-green-400"
@@ -3079,6 +3192,18 @@ export default function ChatPage() {
                 </div>
               )}
 
+              {/* EMOJI / GIF / STICKER PICKER */}
+              {showPicker && !editingMessageId && (
+                <MessagePicker
+                  onInsertEmoji={handleInsertEmoji}
+                  onSendGif={(gif) => handleSendPickerMedia({ gif })}
+                  onSendSticker={(sticker) =>
+                    handleSendPickerMedia({ sticker })
+                  }
+                  onClose={() => setShowPicker(false)}
+                />
+              )}
+
               {/* VOICE RECORDER */}
               {showVoiceRecorder ? (
                 <div className="shrink-0 border-t border-[#252525] bg-[#111111] p-4">
@@ -3106,6 +3231,15 @@ export default function ChatPage() {
                     <>
                       <button
                         type="button"
+                        title="Emoji, GIFs and stickers"
+                        onClick={() => setShowPicker((current) => !current)}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-gray-300 hover:bg-[#333333]"
+                      >
+                        😊
+                      </button>
+
+                      <button
+                        type="button"
                         title="Attach file"
                         disabled={isUploadingMedia}
                         onClick={() => fileInputRef.current?.click()}
@@ -3127,6 +3261,7 @@ export default function ChatPage() {
                   )}
 
                   <input
+                    ref={messageInputRef}
                     value={messageText}
                     onChange={handleTextChange}
                     placeholder={

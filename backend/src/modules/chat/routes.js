@@ -19,6 +19,7 @@ import {
   markMessagesReadController,
   reactToMessageController,
   searchMessagesController,
+  searchGifsController,
   archiveConversationController,
   muteConversationController,
   unmuteConversationController,
@@ -44,6 +45,8 @@ router.get(
 router.post("/conversations", createConversationController);
 
 router.get("/messages/search", searchMessagesController);
+
+router.get("/gif-search", searchGifsController);
 
 router.get(
   "/conversations/:conversationId/messages",
