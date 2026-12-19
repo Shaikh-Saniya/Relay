@@ -60,6 +60,15 @@ export const chatService = {
     return response.data;
   },
 
+  async setFavourite(conversationId, isFavourite) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/favourite`,
+      { isFavourite }
+    );
+
+    return response.data;
+  },
+
   // -------------------------------
   // GROUP MANAGEMENT
   // -------------------------------
@@ -76,6 +85,23 @@ export const chatService = {
     const response = await apiClient.patch(
       `/chat/conversations/${conversationId}/group`,
       updates
+    );
+
+    return response.data.group || response.data.conversation;
+  },
+
+  async updateGroupImage(conversationId, file) {
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/group`,
+      formData,
+      {
+        headers: {
+          "Content-Type": undefined
+        }
+      }
     );
 
     return response.data.group || response.data.conversation;

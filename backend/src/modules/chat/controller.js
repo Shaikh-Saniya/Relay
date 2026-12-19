@@ -15,6 +15,7 @@ import {
   reactToMessage,
   searchMessages,
   setArchivePreference,
+  setFavouritePreference,
   setMutePreference,
   clearMutePreference,
   getGroupDetails,
@@ -376,7 +377,8 @@ export const updateGroupDetailsController = async (req, res) => {
     const conversation = await updateGroupDetails(
       req.user.id,
       req.params.conversationId,
-      req.body
+      req.body,
+      req.file
     );
 
     const io = req.app.get("io");
@@ -548,6 +550,20 @@ export const getArchivedConversationsController = async (req, res) => {
     const conversations = await getArchivedConversations(req.user.id);
 
     res.json({ success: true, conversations });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const favouriteConversationController = async (req, res) => {
+  try {
+    const preference = await setFavouritePreference(
+      req.user.id,
+      req.params.conversationId,
+      req.body.isFavourite
+    );
+
+    res.json({ success: true, ...preference });
   } catch (error) {
     handleError(error, res);
   }

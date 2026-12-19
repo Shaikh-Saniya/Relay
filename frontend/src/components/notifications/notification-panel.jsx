@@ -6,6 +6,9 @@ import { notificationService } from "@/features/notifications/notification.servi
 import NotificationBadge from "./notification-badge";
 import NotificationItem from "./notification-item";
 
+const PANEL_MAX_WIDTH = 340;
+const VIEWPORT_MARGIN = 8;
+
 export default function NotificationPanel({
   socket,
   onOpenConversation
@@ -15,8 +18,11 @@ export default function NotificationPanel({
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [panelPosition, setPanelPosition] = useState(null);
 
-  const panelRef = useRef(null);
+  const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
+  const knownNotificationIdsRef = useRef(new Set());
 
   const loadNotifications = useCallback(() => {
     Promise.all([
@@ -24,6 +30,9 @@ export default function NotificationPanel({
       notificationService.getUnreadCount()
     ])
       .then(([items, count]) => {
+        knownNotificationIdsRef.current = new Set(
+          items.map((item) => item._id)
+        );
         setNotifications(items);
         setUnreadCount(count);
         setError("");
@@ -39,6 +48,37 @@ export default function NotificationPanel({
       });
   }, []);
 
+  const updatePanelPosition = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(
+      PANEL_MAX_WIDTH,
+      window.innerWidth - VIEWPORT_MARGIN * 2
+    );
+    const maxTop = Math.max(
+      VIEWPORT_MARGIN,
+      window.innerHeight - 260
+    );
+    const top = Math.min(
+      Math.max(VIEWPORT_MARGIN, rect.bottom + VIEWPORT_MARGIN),
+      maxTop
+    );
+    const left = Math.min(
+      Math.max(VIEWPORT_MARGIN, rect.right - width),
+      window.innerWidth - width - VIEWPORT_MARGIN
+    );
+    const maxHeight = Math.max(
+      0,
+      window.innerHeight - top - VIEWPORT_MARGIN
+    );
+
+    setPanelPosition({ left, top, width, maxHeight });
+  }, []);
+
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
@@ -47,11 +87,14 @@ export default function NotificationPanel({
     if (!socket) return;
 
     const handleNewNotification = (notification) => {
-      setNotifications((current) =>
-        current.some((item) => item._id === notification._id)
-          ? current
-          : [notification, ...current]
-      );
+      if (!notification?._id) return;
+
+      if (knownNotificationIdsRef.current.has(notification._id)) {
+        return;
+      }
+
+      knownNotificationIdsRef.current.add(notification._id);
+      setNotifications((current) => [notification, ...current]);
       setUnreadCount((current) => current + 1);
     };
 
@@ -65,8 +108,19 @@ export default function NotificationPanel({
   useEffect(() => {
     if (!isOpen) return;
 
+    updatePanelPosition();
+    window.addEventListener("resize", updatePanelPosition);
+
+    return () => {
+      window.removeEventListener("resize", updatePanelPosition);
+    };
+  }, [isOpen, updatePanelPosition]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
     const handleOutsideClick = (event) => {
-      if (panelRef.current && !panelRef.current.contains(event.target)) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     };
@@ -77,6 +131,18 @@ export default function NotificationPanel({
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, [isOpen]);
+
+  const handleToggle = () => {
+    const nextIsOpen = !isOpen;
+
+    if (nextIsOpen) {
+      updatePanelPosition();
+      setIsLoading(true);
+      loadNotifications();
+    }
+
+    setIsOpen(nextIsOpen);
+  };
 
   const handleOpenNotification = async (notification) => {
     if (!notification.isRead) {
@@ -119,19 +185,23 @@ export default function NotificationPanel({
     }
   };
 
+  const panelStyle = panelPosition
+    ? {
+        position: "fixed",
+        left: `${panelPosition.left}px`,
+        top: `${panelPosition.top}px`,
+        width: `${panelPosition.width}px`,
+        maxHeight: `${panelPosition.maxHeight}px`
+      }
+    : undefined;
+
   return (
-    <div className="relative" ref={panelRef}>
+    <div className="relative" ref={wrapperRef}>
       <button
+        ref={triggerRef}
         type="button"
         title="Notifications"
-        onClick={() => {
-          setIsOpen((current) => !current);
-
-          if (!isOpen) {
-            setIsLoading(true);
-            loadNotifications();
-          }
-        }}
+        onClick={handleToggle}
         className="relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-400 hover:bg-[#252525] hover:text-white"
       >
         🔔
@@ -139,8 +209,13 @@ export default function NotificationPanel({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-12 z-40 flex max-h-[70vh] w-[340px] flex-col overflow-hidden rounded-xl border border-[#333333] bg-[#151515] shadow-2xl">
-          <div className="flex items-center justify-between border-b border-[#252525] px-4 py-3">
+        <div
+          role="dialog"
+          aria-label="Notifications"
+          style={panelStyle}
+          className="fixed z-50 flex max-h-[70vh] w-[340px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-[#333333] bg-[#151515] shadow-2xl"
+        >
+          <div className="flex shrink-0 items-center justify-between border-b border-[#252525] px-4 py-3">
             <h2 className="text-sm font-semibold">Notifications</h2>
 
             <div className="flex items-center gap-3">
@@ -164,7 +239,7 @@ export default function NotificationPanel({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {isLoading ? (
               <p className="p-4 text-sm text-gray-500">Loading...</p>
             ) : error ? (

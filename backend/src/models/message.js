@@ -80,6 +80,12 @@ const messageSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    readBy: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User"
+      }
+    ],
     editedAt: {
       type: Date,
       default: null

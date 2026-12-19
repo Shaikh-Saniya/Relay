@@ -16,6 +16,10 @@ const conversationPreferenceSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    isFavourite: {
+      type: Boolean,
+      default: false
+    },
     isMuted: {
       type: Boolean,
       default: false

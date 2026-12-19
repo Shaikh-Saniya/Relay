@@ -2,7 +2,10 @@
 import express from "express";
 
 import { authenticate } from "../../middleware/auth.js";
-import { uploadChatMedia } from "../../middleware/upload.js";
+import {
+  uploadChatMedia,
+  uploadGroupImage
+} from "../../middleware/upload.js";
 
 import {
   searchUsersController,
@@ -21,6 +24,7 @@ import {
   searchMessagesController,
   searchGifsController,
   archiveConversationController,
+  favouriteConversationController,
   muteConversationController,
   unmuteConversationController,
   uploadChatMessageController,
@@ -100,6 +104,11 @@ router.delete(
 );
 
 router.patch(
+  "/conversations/:conversationId/favourite",
+  favouriteConversationController
+);
+
+router.patch(
   "/conversations/:conversationId/archive",
   archiveConversationController
 );
@@ -126,6 +135,7 @@ router.get(
 
 router.patch(
   "/conversations/:conversationId/group",
+  uploadGroupImage,
   updateGroupDetailsController
 );
 

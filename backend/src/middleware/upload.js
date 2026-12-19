@@ -79,5 +79,6 @@ const statusUpload = createUploader(
 );
 
 export const uploadAvatar = avatarUpload.single("avatar");
+export const uploadGroupImage = avatarUpload.single("image");
 export const uploadChatMedia = mediaUpload.single("file");
 export const uploadStatusMedia = statusUpload.single("file");

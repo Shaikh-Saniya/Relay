@@ -38,8 +38,8 @@ export default function NotificationItem({ notification, onOpen }) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-semibold">
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm font-semibold">
             {isGroup ? `👥 ${title}` : title}
           </p>
           <span className="shrink-0 text-[10px] text-gray-500">
@@ -47,7 +47,7 @@ export default function NotificationItem({ notification, onOpen }) {
           </span>
         </div>
 
-        <p className="mt-0.5 truncate text-xs text-gray-400">
+        <p className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-5 text-gray-400">
           {isGroup ? `${senderName}: ` : ""}
           {notification.text}
         </p>

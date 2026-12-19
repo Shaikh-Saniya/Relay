@@ -45,6 +45,34 @@ const isNearBottom = (container) =>
 const isGroupConversation = (conversation) =>
   Boolean(conversation?.isGroup);
 
+const CONVERSATION_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "unread", label: "Unread" },
+  { id: "favourites", label: "Favourites" },
+  { id: "groups", label: "Groups" }
+];
+
+const GROUP_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_GROUP_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const isUnreadForCurrentUser = (message, currentUserId) => {
+  if (!message || getSenderId(message) === currentUserId) return false;
+  if (message.deletedForEveryone) return false;
+
+  const readBy = Array.isArray(message.readBy) ? message.readBy : [];
+
+  if (readBy.some((userId) => getId(userId) === currentUserId)) {
+    return false;
+  }
+
+  // Older messages marked read before per-user read tracking existed.
+  if (getMessageStatus(message) === "read" && readBy.length === 0) {
+    return false;
+  }
+
+  return true;
+};
+
 export default function ChatPage() {
   const router = useRouter();
 
@@ -108,6 +136,13 @@ export default function ChatPage() {
   const [groupMemberEmail, setGroupMemberEmail] = useState("");
   const [groupMemberSearchResult, setGroupMemberSearchResult] = useState(null);
   const [groupMemberError, setGroupMemberError] = useState("");
+  const [groupImageFile, setGroupImageFile] = useState(null);
+  const [groupImagePreview, setGroupImagePreview] = useState("");
+  const [isUploadingGroupImage, setIsUploadingGroupImage] = useState(false);
+
+  // Conversation list filters and search
+  const [activeConversationFilter, setActiveConversationFilter] = useState("all");
+  const [conversationSearchQuery, setConversationSearchQuery] = useState("");
 
   // Reactions, replies, search state
   const [reactPickerMessageId, setReactPickerMessageId] = useState(null);
@@ -134,10 +169,12 @@ export default function ChatPage() {
   const [showStatusCreator, setShowStatusCreator] = useState(false);
 
   const fileInputRef = useRef(null);
+  const groupImageInputRef = useRef(null);
   const messageInputRef = useRef(null);
   const pendingCaretRef = useRef(null);
   const socketRef = useRef(null);
   const selectedConversationRef = useRef(null);
+  const processedMessageIdsRef = useRef(new Set());
   const typingTimeoutRef = useRef(null);
   const typingStartedRef = useRef(false);
   const typingConversationIdRef = useRef(null);
@@ -229,6 +266,24 @@ export default function ChatPage() {
     );
   };
 
+  const patchConversationState = (conversationId, updates) => {
+    if (!conversationId) return;
+
+    setConversations((current) =>
+      current.map((conversation) =>
+        getId(conversation) === conversationId
+          ? { ...conversation, ...updates }
+          : conversation
+      )
+    );
+
+    setSelectedConversation((current) =>
+      current && getId(current) === conversationId
+        ? { ...current, ...updates }
+        : current
+    );
+  };
+
   const stopTyping = (conversationId) => {
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
@@ -314,6 +369,14 @@ export default function ChatPage() {
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
   }, [selectedConversation]);
+
+  useEffect(() => {
+    return () => {
+      if (groupImagePreview) {
+        URL.revokeObjectURL(groupImagePreview);
+      }
+    };
+  }, [groupImagePreview]);
 
   // Load conversations
   useEffect(() => {
@@ -458,60 +521,85 @@ export default function ChatPage() {
     });
 
     socket.on("message:new", (message) => {
+      const messageId = getId(message);
+
+      if (!messageId || processedMessageIdsRef.current.has(messageId)) {
+        return;
+      }
+
+      processedMessageIdsRef.current.add(messageId);
+
       const selected = selectedConversationRef.current;
       const conversationId = getId(message.conversation);
       const senderId = getSenderId(message);
       const isMine = senderId === currentUserId;
+      const isSelected = Boolean(
+        selected && conversationId === getId(selected)
+      );
 
-      if (selected && conversationId === getId(selected)) {
+      if (isSelected) {
         setMessages((current) =>
-          current.some((item) => getId(item) === getId(message))
+          current.some((item) => getId(item) === messageId)
             ? current
             : [...current, message]
         );
 
+        setSelectedConversation((current) =>
+          current && getId(current) === conversationId
+            ? {
+                ...current,
+                lastMessage: message,
+                updatedAt: message.createdAt
+              }
+            : current
+        );
+
         if (!isMine && isAtBottomRef.current) {
           chatService
-            .markMessagesAsRead(getId(selected))
+            .markMessagesAsRead(conversationId)
             .then((updated) => {
-              if (!Array.isArray(updated)) return;
+              if (Array.isArray(updated) && updated.length > 0) {
+                setMessages((current) =>
+                  current.map((item) => {
+                    const match = updated.find(
+                      (entry) => getId(entry) === getId(item)
+                    );
 
-              setMessages((current) =>
-                current.map((item) => {
-                  const match = updated.find(
-                    (entry) => getId(entry) === getId(item)
-                  );
+                    return match ? { ...item, ...match } : item;
+                  })
+                );
+              }
 
-                  return match ? { ...item, ...match } : item;
-                })
-              );
+              patchConversationState(conversationId, { unreadCount: 0 });
             })
             .catch(() => {});
         }
       }
 
       setConversations((current) =>
-        current.map((conversation) =>
-          getId(conversation) === conversationId
-            ? {
-                ...conversation,
-                lastMessage: message,
-                updatedAt: message.createdAt
-              }
-            : conversation
-        )
+        current.map((conversation) => {
+          if (getId(conversation) !== conversationId) {
+            return conversation;
+          }
+
+          return {
+            ...conversation,
+            lastMessage: message,
+            updatedAt: message.createdAt,
+            unreadCount: isMine
+              ? conversation.unreadCount || 0
+              : (conversation.unreadCount || 0) + 1
+          };
+        })
       );
 
-      if (
-        !isMine &&
-        !acknowledgedMessageIdsRef.current.has(getId(message))
-      ) {
-        acknowledgedMessageIdsRef.current.add(getId(message));
+      if (!isMine && !acknowledgedMessageIdsRef.current.has(messageId)) {
+        acknowledgedMessageIdsRef.current.add(messageId);
 
         chatService
-          .acknowledgeDelivery(conversationId, getId(message))
+          .acknowledgeDelivery(conversationId, messageId)
           .catch(() => {
-            acknowledgedMessageIdsRef.current.delete(getId(message));
+            acknowledgedMessageIdsRef.current.delete(messageId);
           });
       }
     });
@@ -564,13 +652,11 @@ export default function ChatPage() {
       updateConversationInState(updatedGroup);
 
       if (
-        getId(selectedConversationRef.current) === getId(updatedGroup) &&
-        showGroupDetails
+        getId(selectedConversationRef.current) === getId(updatedGroup)
       ) {
-        chatService
-          .getGroupDetails(getId(updatedGroup))
-          .then(setGroupDetails)
-          .catch(() => {});
+        setGroupDetails((current) =>
+          current ? updatedGroup : current
+        );
       }
     });
 
@@ -670,27 +756,33 @@ export default function ChatPage() {
           );
         });
 
-        const hasUnreadIncoming = items.some(
-          (item) =>
-            getSenderId(item) !== currentUserId &&
-            getMessageStatus(item) !== "read"
+        const hasUnreadIncoming = items.some((item) =>
+          isUnreadForCurrentUser(item, currentUserId)
         );
+        const hasUnreadCount =
+          (selectedConversationRef.current?.unreadCount || 0) > 0;
 
-        if (hasUnreadIncoming) {
+        if (hasUnreadIncoming || hasUnreadCount) {
           chatService
             .markMessagesAsRead(selectedConversationId)
             .then((updated) => {
-              if (!active || !Array.isArray(updated)) return;
+              if (!active) return;
 
-              setMessages((current) =>
-                current.map((item) => {
-                  const match = updated.find(
-                    (entry) => getId(entry) === getId(item)
-                  );
+              if (Array.isArray(updated) && updated.length > 0) {
+                setMessages((current) =>
+                  current.map((item) => {
+                    const match = updated.find(
+                      (entry) => getId(entry) === getId(item)
+                    );
 
-                  return match ? { ...item, ...match } : item;
-                })
-              );
+                    return match ? { ...item, ...match } : item;
+                  })
+                );
+              }
+
+              patchConversationState(selectedConversationId, {
+                unreadCount: 0
+              });
             })
             .catch(() => {});
         }
@@ -855,6 +947,11 @@ export default function ChatPage() {
       setMessages([]);
       setShowGroupDetails(false);
       setGroupDetails(null);
+      setGroupImageFile(null);
+      setGroupImagePreview("");
+      if (groupImageInputRef.current) {
+        groupImageInputRef.current.value = "";
+      }
       setOpenConversationMenuId(null);
       previousMessageIdsRef.current = new Set();
       isAtBottomRef.current = true;
@@ -1123,6 +1220,72 @@ export default function ChatPage() {
     } finally {
       setGroupActionLoading(false);
     }
+  };
+
+  const clearGroupImageSelection = () => {
+    setGroupImageFile(null);
+    setGroupImagePreview("");
+
+    if (groupImageInputRef.current) {
+      groupImageInputRef.current.value = "";
+    }
+  };
+
+  const handleGroupImageChange = (event) => {
+    const file = event.target.files?.[0];
+
+    setGroupDetailsError("");
+
+    if (!file) {
+      clearGroupImageSelection();
+      return;
+    }
+
+    if (!GROUP_IMAGE_TYPES.includes(file.type)) {
+      setGroupDetailsError(
+        "Select a JPG, PNG or WebP image for the group icon"
+      );
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_GROUP_IMAGE_SIZE) {
+      setGroupDetailsError("Group image size must not exceed 5 MB");
+      event.target.value = "";
+      return;
+    }
+
+    setGroupImageFile(file);
+    setGroupImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleSaveGroupImage = async () => {
+    if (!isGroupAdmin || !groupImageFile || !selectedConversation) return;
+
+    try {
+      setIsUploadingGroupImage(true);
+      setGroupDetailsError("");
+
+      const updated = await chatService.updateGroupImage(
+        getId(selectedConversation),
+        groupImageFile
+      );
+
+      setGroupDetails(updated);
+      updateConversationInState(updated);
+      clearGroupImageSelection();
+    } catch (error) {
+      setGroupDetailsError(
+        error.response?.data?.message || "Unable to update group icon"
+      );
+    } finally {
+      setIsUploadingGroupImage(false);
+    }
+  };
+
+  const closeGroupDetails = () => {
+    setShowGroupDetails(false);
+    clearGroupImageSelection();
   };
 
   const handleGroupMemberSearchForAdd = async (event) => {
@@ -1481,18 +1644,48 @@ export default function ChatPage() {
   const applyPreferenceUpdate = (preference) => {
     if (!preference?.conversationId) return;
 
-    setConversations((current) =>
-      current.map((conversation) =>
-        getId(conversation) === preference.conversationId
-          ? {
-              ...conversation,
-              isArchived: preference.isArchived,
-              isMuted: preference.isMuted,
-              mutedUntil: preference.mutedUntil
-            }
-          : conversation
-      )
+    const preferenceUpdates = {
+      isArchived: preference.isArchived,
+      isMuted: preference.isMuted,
+      mutedUntil: preference.mutedUntil
+    };
+
+    if (preference.isFavourite !== undefined) {
+      preferenceUpdates.isFavourite = preference.isFavourite;
+    }
+
+    patchConversationState(
+      preference.conversationId,
+      preferenceUpdates
     );
+  };
+
+  const handleToggleFavourite = async (conversation) => {
+    const conversationId = getId(conversation);
+    if (!conversationId || preferenceLoadingId === conversationId) return;
+
+    const nextFavourite = !conversation.isFavourite;
+
+    setPreferenceLoadingId(conversationId);
+    setConversationError("");
+
+    try {
+      const preference = await chatService.setFavourite(
+        conversationId,
+        nextFavourite
+      );
+
+      patchConversationState(conversationId, {
+        isFavourite: Boolean(preference.isFavourite)
+      });
+    } catch (error) {
+      setConversationError(
+        error.response?.data?.message ||
+          "Unable to update favourite status"
+      );
+    } finally {
+      setPreferenceLoadingId(null);
+    }
   };
 
   const handleArchiveConversation = async (conversation, isArchived) => {
@@ -1914,13 +2107,69 @@ export default function ChatPage() {
     }
   };
 
-  const activeConversations = conversations.filter(
-    (conversation) => !conversation.isArchived
-  );
+  const getConversationDisplayTitle = (conversation) => {
+    if (isGroupConversation(conversation)) {
+      return conversation.groupName || "Unnamed Group";
+    }
 
-  const archivedConversations = conversations.filter(
-    (conversation) => conversation.isArchived
-  );
+    return (
+      getOtherParticipant(conversation, currentUserId)?.name ||
+      "Unknown User"
+    );
+  };
+
+  const conversationMatchesFilter = (conversation) => {
+    switch (activeConversationFilter) {
+      case "unread":
+        return (conversation.unreadCount || 0) > 0;
+      case "favourites":
+        return Boolean(conversation.isFavourite);
+      case "groups":
+        return isGroupConversation(conversation);
+      default:
+        return true;
+    }
+  };
+
+  const conversationMatchesSearch = (conversation) => {
+    const query = conversationSearchQuery.trim().toLowerCase();
+    if (!query) return true;
+
+    const searchableText = [
+      getConversationDisplayTitle(conversation),
+      ...(conversation.participants || []).map((participant) =>
+        [participant?.name, participant?.email].filter(Boolean).join(" ")
+      ),
+      conversation.lastMessage?.text || ""
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchableText.includes(query);
+  };
+
+  const sortConversationsByActivity = (first, second) => {
+    const firstTime = new Date(
+      first.updatedAt || first.createdAt || 0
+    ).getTime();
+    const secondTime = new Date(
+      second.updatedAt || second.createdAt || 0
+    ).getTime();
+
+    return secondTime - firstTime;
+  };
+
+  const activeConversations = conversations
+    .filter((conversation) => !conversation.isArchived)
+    .filter(conversationMatchesFilter)
+    .filter(conversationMatchesSearch)
+    .sort(sortConversationsByActivity);
+
+  const archivedConversations = conversations
+    .filter((conversation) => conversation.isArchived)
+    .filter(conversationMatchesFilter)
+    .filter(conversationMatchesSearch)
+    .sort(sortConversationsByActivity);
 
   const renderConversationItem = (conversation) => {
     const conversationId = getId(conversation);
@@ -2009,11 +2258,53 @@ export default function ChatPage() {
             )}
           </div>
 
-          <p className="mt-1 truncate text-xs text-gray-500">
-            {group ? "👥 " : ""}
-            {preview}
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="min-w-0 flex-1 truncate text-xs text-gray-500">
+              {group ? "👥 " : ""}
+              {preview}
+            </p>
+
+            {(conversation.unreadCount || 0) > 0 && (
+              <span
+                title={`${conversation.unreadCount} unread message${
+                  conversation.unreadCount === 1 ? "" : "s"
+                }`}
+                className="shrink-0 rounded-full bg-green-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white"
+              >
+                {conversation.unreadCount > 99
+                  ? "99+"
+                  : conversation.unreadCount}
+              </span>
+            )}
+          </div>
         </div>
+
+        <button
+          type="button"
+          title={
+            conversation.isFavourite
+              ? "Remove from favourites"
+              : "Add to favourites"
+          }
+          aria-label={
+            conversation.isFavourite
+              ? "Remove from favourites"
+              : "Add to favourites"
+          }
+          aria-pressed={Boolean(conversation.isFavourite)}
+          disabled={isPreferenceLoading}
+          onClick={(event) => {
+            event.stopPropagation();
+            handleToggleFavourite(conversation);
+          }}
+          className={`shrink-0 rounded-full px-1.5 py-1 text-base disabled:opacity-50 ${
+            conversation.isFavourite
+              ? "text-yellow-400 hover:text-yellow-300"
+              : "text-gray-600 hover:text-yellow-300"
+          }`}
+        >
+          {conversation.isFavourite ? "★" : "☆"}
+        </button>
 
         <button
           type="button"
@@ -2245,6 +2536,43 @@ export default function ChatPage() {
             )}
           </header>
 
+          {!showNewContact && !showCreateGroup && !showMessageSearch && (
+            <div className="shrink-0 border-b border-[#252525] p-3">
+              <input
+                type="search"
+                value={conversationSearchQuery}
+                onChange={(event) =>
+                  setConversationSearchQuery(event.target.value)
+                }
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+                className="mb-2 w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-xs text-white outline-none focus:border-green-500"
+              />
+
+              <div className="flex flex-wrap gap-1.5">
+                {CONVERSATION_FILTERS.map((filter) => {
+                  const isActive = activeConversationFilter === filter.id;
+
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setActiveConversationFilter(filter.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                        isActive
+                          ? "bg-green-600 text-white"
+                          : "bg-[#252525] text-gray-300 hover:bg-[#333333]"
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* NEW CONTACT */}
           {showNewContact && (
             <div className="flex-1 overflow-y-auto p-5">
@@ -2474,6 +2802,13 @@ export default function ChatPage() {
                 <div className="p-5 text-center text-sm text-gray-500">
                   No conversations yet
                 </div>
+              ) : activeConversations.length === 0 &&
+                archivedConversations.length === 0 ? (
+                <div className="p-5 text-center text-sm text-gray-500">
+                  {conversationSearchQuery.trim()
+                    ? "No conversations match your search"
+                    : "No conversations match this filter"}
+                </div>
               ) : (
                 <>
                   {activeConversations.map((conversation) =>
@@ -2600,7 +2935,7 @@ export default function ChatPage() {
                       </h2>
 
                       <button
-                        onClick={() => setShowGroupDetails(false)}
+                        onClick={closeGroupDetails}
                         className="text-xl text-gray-400 hover:text-white"
                       >
                         ✕
@@ -2615,9 +2950,12 @@ export default function ChatPage() {
                       <>
                         <div className="mb-5 text-center">
                           <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-3xl">
-                            {groupDetails?.groupImage ? (
+                            {groupImagePreview || groupDetails?.groupImage ? (
                               <img
-                                src={groupDetails.groupImage}
+                                src={
+                                  groupImagePreview ||
+                                  groupDetails?.groupImage
+                                }
                                 alt="Group"
                                 className="h-full w-full object-cover"
                               />
@@ -2639,13 +2977,75 @@ export default function ChatPage() {
                           </p>
 
                           {isGroupAdmin && (
-                            <button
-                              onClick={handleUpdateGroupName}
-                              disabled={groupActionLoading}
-                              className="mt-3 rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
-                            >
-                              Edit Group Name
-                            </button>
+                            <div className="mt-3 flex flex-col items-center gap-2">
+                              <div className="flex flex-wrap justify-center gap-2">
+                                <button
+                                  onClick={handleUpdateGroupName}
+                                  disabled={
+                                    groupActionLoading ||
+                                    isUploadingGroupImage
+                                  }
+                                  className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                >
+                                  Edit Group Name
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    groupImageInputRef.current?.click()
+                                  }
+                                  disabled={
+                                    groupActionLoading ||
+                                    isUploadingGroupImage
+                                  }
+                                  className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                >
+                                  Change Group Icon
+                                </button>
+                              </div>
+
+                              <input
+                                ref={groupImageInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                onChange={handleGroupImageChange}
+                                className="hidden"
+                              />
+
+                              {groupImagePreview && (
+                                <>
+                                  <p className="text-[11px] text-gray-500">
+                                    Preview — save to update the group icon
+                                  </p>
+
+                                  <div className="flex flex-wrap justify-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={handleSaveGroupImage}
+                                      disabled={
+                                        isUploadingGroupImage ||
+                                        groupActionLoading
+                                      }
+                                      className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold hover:bg-green-700 disabled:opacity-50"
+                                    >
+                                      {isUploadingGroupImage
+                                        ? "Uploading..."
+                                        : "Save Group Icon"}
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={clearGroupImageSelection}
+                                      disabled={isUploadingGroupImage}
+                                      className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
                           )}
                         </div>
 

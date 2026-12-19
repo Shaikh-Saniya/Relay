@@ -4,6 +4,7 @@ import { Conversation } from "../../models/conversation.js";
 import { Message } from "../../models/message.js";
 import { User } from "../../models/user.js";
 import { ConversationPreference } from "../../models/conversation-preference.js";
+import { cloudinary } from "../../config/cloudinary.js";
 import { AppError } from "../../utils/app-error.js";
 
 
@@ -176,12 +177,47 @@ export const getConversations = async (currentUserId) => {
     ])
   );
 
+  const currentUserObjectId = new mongoose.Types.ObjectId(currentUserId);
+  const conversationIds = conversations.map(
+    (conversation) => conversation._id
+  );
+
+  const unreadCounts = conversationIds.length
+    ? await Message.aggregate([
+        {
+          $match: {
+            conversation: { $in: conversationIds },
+            sender: { $ne: currentUserObjectId },
+            deletedForEveryone: { $ne: true },
+            deletedFor: { $ne: currentUserObjectId },
+            readBy: { $ne: currentUserObjectId },
+            $or: [
+              { status: { $ne: "read" } },
+              { "readBy.0": { $exists: true } }
+            ]
+          }
+        },
+        {
+          $group: {
+            _id: "$conversation",
+            count: { $sum: 1 }
+          }
+        }
+      ])
+    : [];
+
+  const unreadCountMap = new Map(
+    unreadCounts.map((entry) => [
+      entry._id.toString(),
+      entry.count
+    ])
+  );
+
   const now = new Date();
 
   return conversations.map((conversation) => {
-    const preference = preferenceMap.get(
-      conversation._id.toString()
-    );
+    const conversationId = conversation._id.toString();
+    const preference = preferenceMap.get(conversationId);
 
     const isMuted = Boolean(preference?.isMuted) && (
       !preference?.mutedUntil ||
@@ -191,8 +227,10 @@ export const getConversations = async (currentUserId) => {
     return {
       ...conversation,
       isArchived: Boolean(preference?.isArchived),
+      isFavourite: Boolean(preference?.isFavourite),
       isMuted,
-      mutedUntil: preference?.mutedUntil || null
+      mutedUntil: preference?.mutedUntil || null,
+      unreadCount: unreadCountMap.get(conversationId) || 0
     };
   });
 };
@@ -260,6 +298,31 @@ export const validateReplyTarget = async (
 // are hosted on our own Cloudinary account.
 const ALLOWED_GIF_HOSTS = ["giphy.com", "tenor.com", "tenorapis.com"];
 const ALLOWED_STICKER_HOSTS = ["cloudinary.com", "giphy.com"];
+const ALLOWED_GROUP_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+];
+const MAX_GROUP_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const uploadGroupImageToCloudinary = (buffer) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "exchango/group-icons",
+        resource_type: "image"
+      },
+      (error, result) => {
+        if (error) {
+          return reject(error);
+        }
+
+        resolve(result);
+      }
+    );
+
+    stream.end(buffer);
+  });
 
 const validateMediaUrl = (url, allowedHosts, label) => {
   if (typeof url !== "string" || !url.trim() || url.length > 2000) {
@@ -591,11 +654,21 @@ export const markMessagesRead = async (
 ) => {
   await assertConversationMembership(currentUserId, conversationId);
 
+  const currentUserObjectId = new mongoose.Types.ObjectId(currentUserId);
+
+  // A message is unread for a specific user until it is either marked
+  // read globally (legacy messages) or the user is added to readBy.
+  // In groups, earlier readers set status to "read"; another member is
+  // still unread until their own ID is present in readBy.
   const eligibleMessages = await Message.find({
     conversation: conversationId,
-    sender: { $ne: currentUserId },
-    status: { $ne: "read" }
-  }).select("_id deliveredAt");
+    sender: { $ne: currentUserObjectId },
+    readBy: { $ne: currentUserObjectId },
+    $or: [
+      { status: { $ne: "read" } },
+      { "readBy.0": { $exists: true } }
+    ]
+  }).select("_id deliveredAt readAt");
 
   if (eligibleMessages.length === 0) {
     return [];
@@ -610,8 +683,11 @@ export const markMessagesRead = async (
         update: {
           $set: {
             status: "read",
-            readAt,
+            readAt: message.readAt || readAt,
             deliveredAt: message.deliveredAt || readAt
+          },
+          $addToSet: {
+            readBy: currentUserObjectId
           }
         }
       }
@@ -671,7 +747,8 @@ export const getGroupDetails = async (currentUserId, conversationId) => {
 export const updateGroupDetails = async (
   currentUserId,
   conversationId,
-  updates
+  updates,
+  file
 ) => {
   const conversation = await getGroupConversation(
     currentUserId,
@@ -681,6 +758,23 @@ export const updateGroupDetails = async (
   assertGroupAdmin(conversation, currentUserId);
 
   const allowedUpdates = {};
+
+  if (file) {
+    if (!ALLOWED_GROUP_IMAGE_TYPES.includes(file.mimetype)) {
+      throw new AppError(
+        400,
+        "Group image must be a JPG, PNG or WebP file"
+      );
+    }
+
+    if (!file.buffer?.length) {
+      throw new AppError(400, "Invalid group image");
+    }
+
+    if (file.size > MAX_GROUP_IMAGE_SIZE) {
+      throw new AppError(400, "Group image must not exceed 5 MB");
+    }
+  }
 
   if (updates.groupName !== undefined) {
     if (
@@ -697,7 +791,7 @@ export const updateGroupDetails = async (
     allowedUpdates.groupName = updates.groupName.trim();
   }
 
-  if (updates.groupImage !== undefined) {
+  if (!file && updates.groupImage !== undefined) {
     if (
       updates.groupImage !== null &&
       typeof updates.groupImage !== "string"
@@ -708,12 +802,40 @@ export const updateGroupDetails = async (
     allowedUpdates.groupImage = updates.groupImage;
   }
 
-  if (Object.keys(allowedUpdates).length === 0) {
+  if (!file && Object.keys(allowedUpdates).length === 0) {
     throw new AppError(400, "No valid group updates provided");
   }
 
+  let uploadedImage = null;
+
+  if (file) {
+    try {
+      uploadedImage = await uploadGroupImageToCloudinary(file.buffer);
+    } catch (error) {
+      console.error("Group image upload failed:", error.message);
+      throw new AppError(502, "Unable to upload group image");
+    }
+
+    if (!uploadedImage?.secure_url) {
+      throw new AppError(502, "Unable to upload group image");
+    }
+
+    allowedUpdates.groupImage = uploadedImage.secure_url;
+  }
+
   Object.assign(conversation, allowedUpdates);
-  await conversation.save();
+
+  try {
+    await conversation.save();
+  } catch (error) {
+    if (uploadedImage?.public_id) {
+      await cloudinary.uploader
+        .destroy(uploadedImage.public_id)
+        .catch(() => {});
+    }
+
+    throw error;
+  }
 
   return populateGroup(conversation._id);
 };
@@ -1087,6 +1209,30 @@ export const setArchivePreference = async (
   return {
     conversationId: String(conversationId),
     isArchived: preference.isArchived,
+    isMuted: preference.isMuted,
+    mutedUntil: preference.mutedUntil || null
+  };
+};
+
+export const setFavouritePreference = async (
+  currentUserId,
+  conversationId,
+  isFavourite
+) => {
+  if (typeof isFavourite !== "boolean") {
+    throw new AppError(400, "isFavourite must be true or false");
+  }
+
+  const preference = await upsertPreference(
+    currentUserId,
+    conversationId,
+    { isFavourite }
+  );
+
+  return {
+    conversationId: String(conversationId),
+    isArchived: preference.isArchived,
+    isFavourite: preference.isFavourite,
     isMuted: preference.isMuted,
     mutedUntil: preference.mutedUntil || null
   };
