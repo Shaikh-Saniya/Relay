@@ -5,8 +5,11 @@ import { authenticate } from "../../middleware/auth.js";
 import { uploadChatMedia } from "../../middleware/upload.js";
 
 import {
+  searchUsersController,
   createConversationController,
+  createGroupConversationController,
   getConversationsController,
+  getArchivedConversationsController,
   getMessagesController,
   sendMessageController,
   editMessageController,
@@ -14,9 +17,19 @@ import {
   deleteMessageForEveryoneController,
   markMessageDeliveredController,
   markMessagesReadController,
+  reactToMessageController,
+  searchMessagesController,
+  archiveConversationController,
+  muteConversationController,
+  unmuteConversationController,
   uploadChatMessageController,
   downloadChatAttachmentController,
-  createGroupConversationController
+  getGroupDetailsController,
+  updateGroupDetailsController,
+  addGroupMembersController,
+  removeGroupMemberController,
+  leaveGroupController,
+  updateGroupAdminController
 } from "./controller.js";
 
 const router = express.Router();
@@ -24,7 +37,13 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/conversations", getConversationsController);
+router.get(
+  "/conversations/archived",
+  getArchivedConversationsController
+);
 router.post("/conversations", createConversationController);
+
+router.get("/messages/search", searchMessagesController);
 
 router.get(
   "/conversations/:conversationId/messages",
@@ -58,6 +77,11 @@ router.patch(
 );
 
 router.patch(
+  "/conversations/:conversationId/messages/:messageId/reactions",
+  reactToMessageController
+);
+
+router.patch(
   "/conversations/:conversationId/messages/:messageId",
   editMessageController
 );
@@ -72,11 +96,25 @@ router.delete(
   deleteMessageForEveryoneController
 );
 
+router.patch(
+  "/conversations/:conversationId/archive",
+  archiveConversationController
+);
+
+router.patch(
+  "/conversations/:conversationId/mute",
+  muteConversationController
+);
+
+router.patch(
+  "/conversations/:conversationId/unmute",
+  unmuteConversationController
+);
+
 router.post(
   "/conversations/group",
   createGroupConversationController
 );
-
 
 router.get(
   "/conversations/:conversationId/group",

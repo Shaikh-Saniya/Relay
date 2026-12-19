@@ -1,14 +1,21 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import MessageAttachment from "@/components/chat/message-attachment";
 import VoiceRecorder from "@/components/chat/voice-recorder";
+import ReactionPicker from "@/components/chat/reaction-picker";
+import MessageSearch from "@/components/chat/message-search";
+import NotificationPanel from "@/components/notifications/notification-panel";
+import StatusList from "@/components/status/status-list";
+import StatusViewer from "@/components/status/status-viewer";
+import StatusCreator from "@/components/status/status-creator";
 import { useAuthStore } from "@/stores/auth.store";
 import { chatService } from "@/features/chat/chat.service";
 import { searchUserByEmail } from "@/features/users/user.service";
+import { statusService } from "@/features/status/status.service";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -99,6 +106,29 @@ export default function ChatPage() {
   const [groupMemberSearchResult, setGroupMemberSearchResult] = useState(null);
   const [groupMemberError, setGroupMemberError] = useState("");
 
+  // Reactions, replies, search state
+  const [reactPickerMessageId, setReactPickerMessageId] = useState(null);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState(null);
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
+
+  // Connection state
+  const [connectionState, setConnectionState] = useState("connected");
+  const [socketInstance, setSocketInstance] = useState(null);
+
+  // Archive / mute state
+  const [showArchived, setShowArchived] = useState(false);
+  const [openConversationMenuId, setOpenConversationMenuId] = useState(null);
+  const [preferenceLoadingId, setPreferenceLoadingId] = useState(null);
+
+  // Status state
+  const [showStatuses, setShowStatuses] = useState(false);
+  const [statusGroups, setStatusGroups] = useState([]);
+  const [isLoadingStatuses, setIsLoadingStatuses] = useState(false);
+  const [statusError, setStatusError] = useState("");
+  const [statusViewerGroup, setStatusViewerGroup] = useState(null);
+  const [showStatusCreator, setShowStatusCreator] = useState(false);
+
   const fileInputRef = useRef(null);
   const socketRef = useRef(null);
   const selectedConversationRef = useRef(null);
@@ -110,6 +140,9 @@ export default function ChatPage() {
   const previousMessageIdsRef = useRef(new Set());
   const shouldScrollToBottomRef = useRef(false);
   const acknowledgedMessageIdsRef = useRef(new Set());
+  const pendingHighlightRef = useRef(null);
+  const highlightTimeoutRef = useRef(null);
+  const hasConnectedOnceRef = useRef(false);
 
   const selectedConversationId = getId(selectedConversation);
 
@@ -122,6 +155,20 @@ export default function ChatPage() {
   const isTyping =
     typingState.isTyping &&
     typingState.conversationId === selectedConversationId;
+
+  const replyTargetPreview = replyTarget
+    ? replyTarget.deletedForEveryone
+      ? "This message was deleted."
+      : replyTarget.text?.trim()
+        ? replyTarget.text
+        : replyTarget.messageType === "image"
+          ? "📷 Photo"
+          : replyTarget.messageType === "video"
+            ? "🎥 Video"
+            : replyTarget.messageType === "audio"
+              ? "🎙 Voice message"
+              : "📎 Document"
+    : "";
 
   const currentGroupAdmins =
     groupDetails?.admins || selectedConversation?.admins || [];
@@ -212,6 +259,38 @@ export default function ChatPage() {
     if (atBottom) setHasNewMessages(false);
   };
 
+  const scrollToMessage = (messageId) => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+
+    const element = container.querySelector(
+      `[data-message-id="${messageId}"]`
+    );
+
+    if (!element) return;
+
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    setHighlightedMessageId(messageId);
+
+    if (highlightTimeoutRef.current) {
+      clearTimeout(highlightTimeoutRef.current);
+    }
+
+    highlightTimeoutRef.current = setTimeout(() => {
+      setHighlightedMessageId(null);
+      highlightTimeoutRef.current = null;
+    }, 2500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimeoutRef.current) {
+        clearTimeout(highlightTimeoutRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     loadCurrentUser();
   }, [loadCurrentUser]);
@@ -287,12 +366,69 @@ export default function ChatPage() {
       });
     });
 
+    // Reconnect handling: restore rooms and resynchronize state.
     socket.on("connect", () => {
+      setConnectionState("connected");
+      setSocketInstance(socket);
+
       const selected = selectedConversationRef.current;
 
       if (selected) {
         socket.emit("conversation:join", getId(selected));
       }
+
+      if (!hasConnectedOnceRef.current) {
+        hasConnectedOnceRef.current = true;
+        return;
+      }
+
+      // Refresh the conversation list to restore previews and
+      // unread-related state after a disconnection.
+      chatService
+        .getConversations()
+        .then(setConversations)
+        .catch(() => {});
+
+      // Merge any messages missed during the disconnection.
+      if (selected) {
+        const conversationId = getId(selected);
+
+        chatService
+          .getMessages(conversationId)
+          .then((items) => {
+            setMessages((current) => {
+              const merged = new Map(
+                current.map((item) => [getId(item), item])
+              );
+
+              items.forEach((item) => {
+                merged.set(getId(item), item);
+              });
+
+              return [...merged.values()].sort(
+                (first, second) =>
+                  new Date(first.createdAt) - new Date(second.createdAt)
+              );
+            });
+          })
+          .catch(() => {});
+      }
+    });
+
+    socket.on("disconnect", () => {
+      setConnectionState("disconnected");
+    });
+
+    socket.on("reconnect_attempt", () => {
+      setConnectionState("reconnecting");
+    });
+
+    socket.on("reconnect_failed", () => {
+      setConnectionState("disconnected");
+    });
+
+    socket.on("connect_error", () => {
+      setConnectionState("disconnected");
     });
 
     socket.on("typing:update", ({ conversationId, userId, isTyping }) => {
@@ -397,6 +533,18 @@ export default function ChatPage() {
       updateConversationMessage(message);
     });
 
+    socket.on("message-reaction-updated", (payload) => {
+      if (!payload?.messageId) return;
+
+      setMessages((current) =>
+        current.map((item) =>
+          getId(item) === payload.messageId
+            ? { ...item, reactions: payload.reactions || [] }
+            : item
+        )
+      );
+    });
+
     // Group updated by backend
     socket.on("group:updated", (payload) => {
       const updatedGroup = payload?.conversation || payload?.group || payload;
@@ -444,6 +592,7 @@ export default function ChatPage() {
 
       socket.disconnect();
       socketRef.current = null;
+      setSocketInstance(null);
     };
   }, [user?.id, user?._id]);
 
@@ -534,6 +683,64 @@ export default function ChatPage() {
               );
             })
             .catch(() => {});
+        }
+
+        // Navigate to a specific message requested from search or
+        // notifications, loading older pages if necessary.
+        const pendingId = pendingHighlightRef.current;
+
+        if (pendingId) {
+          const mergePage = (pageItems) =>
+            setMessages((current) => {
+              const merged = new Map(
+                current.map((item) => [getId(item), item])
+              );
+
+              pageItems.forEach((item) => {
+                merged.set(getId(item), item);
+              });
+
+              return [...merged.values()].sort(
+                (first, second) =>
+                  new Date(first.createdAt) - new Date(second.createdAt)
+              );
+            });
+
+          (async () => {
+            const knownIds = new Set(items.map(getId));
+            let found = knownIds.has(pendingId);
+
+            for (let page = 2; page <= 5 && !found; page += 1) {
+              try {
+                const older = await chatService.getMessages(
+                  selectedConversationId,
+                  page
+                );
+
+                if (!older.length) break;
+
+                mergePage(older);
+
+                found = older.some((item) => getId(item) === pendingId);
+              } catch {
+                break;
+              }
+            }
+
+            if (!active) return;
+
+            pendingHighlightRef.current = null;
+
+            if (found) {
+              setTimeout(() => {
+                if (active) scrollToMessage(pendingId);
+              }, 150);
+            } else {
+              setMessageError(
+                "That message is older than the loaded history"
+              );
+            }
+          })();
         }
       })
       .catch((error) => {
@@ -627,12 +834,17 @@ export default function ChatPage() {
         userId: null
       });
       setEditingMessageId(null);
+      setReplyTarget(null);
+      setReactPickerMessageId(null);
+      setHighlightedMessageId(null);
+      pendingHighlightRef.current = null;
       setMessageText("");
       setMessageError("");
       setHasNewMessages(false);
       setMessages([]);
       setShowGroupDetails(false);
       setGroupDetails(null);
+      setOpenConversationMenuId(null);
       previousMessageIdsRef.current = new Set();
       isAtBottomRef.current = true;
       shouldScrollToBottomRef.current = false;
@@ -1103,8 +1315,253 @@ export default function ChatPage() {
     if (message.deletedForEveryone) return;
 
     setEditingMessageId(getId(message));
+    setReplyTarget(null);
+    setReactPickerMessageId(null);
     setMessageText(message.text || "");
     setMessageError("");
+  };
+
+  // --------------------------------
+  // REACTIONS AND REPLIES
+  // --------------------------------
+
+  const handleToggleReactionPicker = (message) => {
+    const messageId = getId(message);
+
+    setReactPickerMessageId((current) =>
+      current === messageId ? null : messageId
+    );
+  };
+
+  const handleSelectReaction = async (message, emoji) => {
+    const conversation = selectedConversationRef.current;
+    if (!conversation) return;
+
+    setReactPickerMessageId(null);
+
+    try {
+      const reactions = await chatService.reactToMessage(
+        getId(conversation),
+        getId(message),
+        emoji
+      );
+
+      setMessages((current) =>
+        current.map((item) =>
+          getId(item) === getId(message)
+            ? { ...item, reactions }
+            : item
+        )
+      );
+    } catch (error) {
+      setMessageError(
+        error.response?.data?.message || "Unable to react to message"
+      );
+    }
+  };
+
+  const handleStartReply = (message) => {
+    setReplyTarget(message);
+    setReactPickerMessageId(null);
+  };
+
+  const handleCancelReply = () => {
+    setReplyTarget(null);
+  };
+
+  // --------------------------------
+  // ARCHIVE AND MUTE
+  // --------------------------------
+
+  const applyPreferenceUpdate = (preference) => {
+    if (!preference?.conversationId) return;
+
+    setConversations((current) =>
+      current.map((conversation) =>
+        getId(conversation) === preference.conversationId
+          ? {
+              ...conversation,
+              isArchived: preference.isArchived,
+              isMuted: preference.isMuted,
+              mutedUntil: preference.mutedUntil
+            }
+          : conversation
+      )
+    );
+  };
+
+  const handleArchiveConversation = async (conversation, isArchived) => {
+    setOpenConversationMenuId(null);
+    setPreferenceLoadingId(getId(conversation));
+
+    try {
+      const preference = await chatService.archiveConversation(
+        getId(conversation),
+        isArchived
+      );
+
+      applyPreferenceUpdate(preference);
+    } catch (error) {
+      setConversationError(
+        error.response?.data?.message || "Unable to update archive"
+      );
+    } finally {
+      setPreferenceLoadingId(null);
+    }
+  };
+
+  const handleMuteConversation = async (conversation, durationMinutes) => {
+    setOpenConversationMenuId(null);
+    setPreferenceLoadingId(getId(conversation));
+
+    try {
+      const preference = await chatService.muteConversation(
+        getId(conversation),
+        durationMinutes
+      );
+
+      applyPreferenceUpdate(preference);
+    } catch (error) {
+      setConversationError(
+        error.response?.data?.message || "Unable to mute conversation"
+      );
+    } finally {
+      setPreferenceLoadingId(null);
+    }
+  };
+
+  const handleUnmuteConversation = async (conversation) => {
+    setOpenConversationMenuId(null);
+    setPreferenceLoadingId(getId(conversation));
+
+    try {
+      const preference = await chatService.unmuteConversation(
+        getId(conversation)
+      );
+
+      applyPreferenceUpdate(preference);
+    } catch (error) {
+      setConversationError(
+        error.response?.data?.message || "Unable to unmute conversation"
+      );
+    } finally {
+      setPreferenceLoadingId(null);
+    }
+  };
+
+  // --------------------------------
+  // SEARCH AND NOTIFICATION NAVIGATION
+  // --------------------------------
+
+  const openConversationById = async (conversationId, highlightMessageId) => {
+    let conversation = conversations.find(
+      (item) => getId(item) === conversationId
+    );
+
+    if (!conversation) {
+      try {
+        const items = await chatService.getConversations();
+        setConversations(items);
+
+        conversation = items.find(
+          (item) => getId(item) === conversationId
+        );
+      } catch {
+        setConversationError("Unable to open this conversation");
+        return;
+      }
+    }
+
+    if (!conversation) return;
+
+    if (highlightMessageId) {
+      pendingHighlightRef.current = highlightMessageId;
+    }
+
+    setShowMessageSearch(false);
+    handleSelectConversation(conversation);
+  };
+
+  const handleSearchResultSelect = (result) => {
+    const conversationId = getId(result.conversation);
+    openConversationById(conversationId, getId(result));
+  };
+
+  const handleOpenConversationFromNotification = (conversationId) => {
+    openConversationById(conversationId);
+  };
+
+  // --------------------------------
+  // STATUS UPDATES
+  // --------------------------------
+
+  const loadStatuses = useCallback(async () => {
+    setIsLoadingStatuses(true);
+    setStatusError("");
+
+    try {
+      const groups = await statusService.getStatuses();
+      setStatusGroups(groups);
+      return groups;
+    } catch (error) {
+      setStatusError(
+        error.response?.data?.message || "Unable to load statuses"
+      );
+      return null;
+    } finally {
+      setIsLoadingStatuses(false);
+    }
+  }, []);
+
+  const openStatuses = () => {
+    setShowStatuses(true);
+    setStatusViewerGroup(null);
+    setShowStatusCreator(false);
+    loadStatuses();
+  };
+
+  const closeStatuses = () => {
+    setShowStatuses(false);
+    setStatusViewerGroup(null);
+    setShowStatusCreator(false);
+  };
+
+  const handleStatusCreated = async () => {
+    setShowStatusCreator(false);
+
+    const groups = await loadStatuses();
+
+    // Keep an open viewer in sync with the refreshed statuses.
+    if (groups && statusViewerGroup) {
+      const viewerOwnerId = getId(statusViewerGroup.user);
+
+      const updatedGroup = groups.find(
+        (group) => getId(group.user) === viewerOwnerId
+      );
+
+      if (updatedGroup) {
+        setStatusViewerGroup(updatedGroup);
+      }
+    }
+  };
+
+  const handleStatusDeleted = (deletedStatusId) => {
+    loadStatuses();
+
+    if (!statusViewerGroup) return;
+
+    const remaining = statusViewerGroup.statuses.filter(
+      (item) => item._id !== deletedStatusId
+    );
+
+    if (remaining.length === 0) {
+      setStatusViewerGroup(null);
+    } else {
+      setStatusViewerGroup({
+        ...statusViewerGroup,
+        statuses: remaining
+      });
+    }
   };
 
   const handleCancelEdit = () => {
@@ -1207,7 +1664,8 @@ export default function ChatPage() {
 
       const message = await chatService.sendMessage(
         getId(conversation),
-        text
+        text,
+        replyTarget ? getId(replyTarget) : undefined
       );
 
       setMessages((current) =>
@@ -1217,6 +1675,7 @@ export default function ChatPage() {
       );
 
       setMessageText("");
+      setReplyTarget(null);
 
       setSelectedConversation((current) =>
         current
@@ -1268,7 +1727,8 @@ export default function ChatPage() {
 
       const uploadedMessage = await chatService.uploadMedia(
         getId(conversation),
-        file
+        file,
+        replyTarget ? getId(replyTarget) : undefined
       );
 
       setMessages((current) =>
@@ -1349,6 +1809,197 @@ export default function ChatPage() {
     }
   };
 
+  const activeConversations = conversations.filter(
+    (conversation) => !conversation.isArchived
+  );
+
+  const archivedConversations = conversations.filter(
+    (conversation) => conversation.isArchived
+  );
+
+  const renderConversationItem = (conversation) => {
+    const conversationId = getId(conversation);
+    const group = isGroupConversation(conversation);
+    const participant = getOtherParticipant(
+      conversation,
+      currentUserId
+    );
+
+    const title = group
+      ? conversation.groupName || "Unnamed Group"
+      : participant?.name || "Unknown User";
+
+    const avatar = group
+      ? conversation.groupImage
+      : participant?.avatar?.url;
+
+    const preview =
+      getMessageText(conversation.lastMessage) ||
+      (conversation.lastMessage?.messageType === "image"
+        ? "📷 Photo"
+        : conversation.lastMessage?.messageType === "video"
+          ? "🎥 Video"
+          : conversation.lastMessage?.messageType === "audio"
+            ? "🎙 Voice message"
+            : conversation.lastMessage?.messageType === "document"
+              ? "📎 Document"
+              : "Start a conversation");
+
+    const isMenuOpen = openConversationMenuId === conversationId;
+    const isPreferenceLoading = preferenceLoadingId === conversationId;
+
+    return (
+      <div
+        key={conversationId}
+        role="button"
+        tabIndex={0}
+        onClick={() => handleSelectConversation(conversation)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            handleSelectConversation(conversation);
+          }
+        }}
+        className={`relative flex w-full cursor-pointer items-center gap-3 border-b border-[#252525] px-5 py-4 text-left hover:bg-[#1c1c1c] ${
+          getId(selectedConversation) === conversationId
+            ? "bg-[#1c1c1c]"
+            : ""
+        }`}
+      >
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-lg font-semibold">
+          {avatar ? (
+            <img
+              src={avatar}
+              alt={title}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            group ? "👥" : title.charAt(0).toUpperCase()
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex min-w-0 items-center gap-1 truncate text-sm font-semibold">
+              <span className="truncate">{title}</span>
+              {conversation.isMuted && (
+                <span title="Muted" className="shrink-0 text-xs">
+                  🔕
+                </span>
+              )}
+            </h2>
+
+            {conversation.updatedAt && (
+              <span className="shrink-0 text-xs text-gray-500">
+                {new Date(
+                  conversation.updatedAt
+                ).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit"
+                })}
+              </span>
+            )}
+          </div>
+
+          <p className="mt-1 truncate text-xs text-gray-500">
+            {group ? "👥 " : ""}
+            {preview}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          title="Conversation options"
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpenConversationMenuId((current) =>
+              current === conversationId ? null : conversationId
+            );
+          }}
+          className="shrink-0 rounded-full px-2 py-1 text-gray-500 hover:bg-[#2a2a2a] hover:text-white"
+        >
+          ⋮
+        </button>
+
+        {isMenuOpen && (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="absolute right-4 top-14 z-30 w-44 rounded-lg border border-[#333333] bg-[#1c1c1c] py-1 shadow-2xl"
+          >
+            {conversation.isArchived ? (
+              <button
+                type="button"
+                disabled={isPreferenceLoading}
+                onClick={() =>
+                  handleArchiveConversation(conversation, false)
+                }
+                className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+              >
+                Unarchive
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isPreferenceLoading}
+                onClick={() =>
+                  handleArchiveConversation(conversation, true)
+                }
+                className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+              >
+                Archive
+              </button>
+            )}
+
+            {conversation.isMuted ? (
+              <button
+                type="button"
+                disabled={isPreferenceLoading}
+                onClick={() => handleUnmuteConversation(conversation)}
+                className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+              >
+                Unmute
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={isPreferenceLoading}
+                  onClick={() =>
+                    handleMuteConversation(conversation, 60)
+                  }
+                  className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+                >
+                  Mute for 1 hour
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isPreferenceLoading}
+                  onClick={() =>
+                    handleMuteConversation(conversation, 480)
+                  }
+                  className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+                >
+                  Mute for 8 hours
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isPreferenceLoading}
+                  onClick={() =>
+                    handleMuteConversation(conversation)
+                  }
+                  className="block w-full px-4 py-2 text-left text-xs text-gray-300 hover:bg-[#2a2a2a] disabled:opacity-50"
+                >
+                  Mute indefinitely
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   if (isLoading || !user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0b0b0b] text-white">
@@ -1362,7 +2013,7 @@ export default function ChatPage() {
   // --------------------------------
 
   return (
-    <main className="flex h-screen overflow-hidden bg-[#0b0b0b] text-white">
+    <main className="relative flex h-screen overflow-hidden bg-[#0b0b0b] text-white">
       {/* LEFT NAVIGATION */}
       <aside className="hidden w-[72px] shrink-0 flex-col items-center justify-between border-r border-[#252525] bg-[#111111] py-5 md:flex">
         <div className="flex flex-col items-center gap-7">
@@ -1372,7 +2023,11 @@ export default function ChatPage() {
           <button title="Calls" className="text-2xl text-gray-500">
             ☎
           </button>
-          <button title="Status" className="text-2xl text-gray-500">
+          <button
+            title="Status"
+            onClick={openStatuses}
+            className="text-2xl text-gray-500 hover:text-white"
+          >
             ◉
           </button>
         </div>
@@ -1422,11 +2077,37 @@ export default function ChatPage() {
                 </button>
                 <h1 className="text-xl font-semibold">Create Group</h1>
               </div>
+            ) : showMessageSearch ? (
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setShowMessageSearch(false)}
+                  title="Back to chats"
+                  className="text-2xl text-gray-400 hover:text-white"
+                >
+                  ←
+                </button>
+                <h1 className="text-xl font-semibold">Search</h1>
+              </div>
             ) : (
               <>
                 <h1 className="text-xl font-semibold">Chats</h1>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <NotificationPanel
+                    socket={socketInstance}
+                    onOpenConversation={
+                      handleOpenConversationFromNotification
+                    }
+                  />
+
+                  <button
+                    onClick={() => setShowMessageSearch(true)}
+                    title="Search messages"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-400 hover:bg-[#252525] hover:text-white"
+                  >
+                    🔍
+                  </button>
+
                   <button
                     onClick={openCreateGroup}
                     title="Create Group"
@@ -1656,8 +2337,21 @@ export default function ChatPage() {
             </div>
           )}
 
-          {/* CONVERSATION LIST */}
-          {!showNewContact && !showCreateGroup && (
+          {/* MESSAGE SEARCH */}
+          {showMessageSearch ? (
+            <MessageSearch
+              currentConversationId={selectedConversationId}
+              currentConversationTitle={
+                isGroup
+                  ? selectedConversation?.groupName || "Unnamed Group"
+                  : activeParticipant?.name || "Current chat"
+              }
+              onSelectResult={handleSearchResultSelect}
+              onClose={() => setShowMessageSearch(false)}
+            />
+          ) : (
+          /* CONVERSATION LIST */
+          !showNewContact && !showCreateGroup && (
             <div className="flex-1 overflow-y-auto">
               {isLoadingConversations ? (
                 <p className="p-5 text-sm text-gray-500">
@@ -1672,85 +2366,36 @@ export default function ChatPage() {
                   No conversations yet
                 </div>
               ) : (
-                conversations.map((conversation) => {
-                  const group = isGroupConversation(conversation);
-                  const participant = getOtherParticipant(
-                    conversation,
-                    currentUserId
-                  );
+                <>
+                  {activeConversations.map((conversation) =>
+                    renderConversationItem(conversation)
+                  )}
 
-                  const title = group
-                    ? conversation.groupName || "Unnamed Group"
-                    : participant?.name || "Unknown User";
+                  {archivedConversations.length > 0 && (
+                    <div className="border-b border-[#252525]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowArchived((current) => !current)
+                        }
+                        className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 hover:bg-[#1c1c1c]"
+                      >
+                        <span>
+                          Archived ({archivedConversations.length})
+                        </span>
+                        <span>{showArchived ? "▴" : "▾"}</span>
+                      </button>
 
-                  const avatar = group
-                    ? conversation.groupImage
-                    : participant?.avatar?.url;
-
-                  const preview =
-                    getMessageText(conversation.lastMessage) ||
-                    (conversation.lastMessage?.messageType === "image"
-                      ? "📷 Photo"
-                      : conversation.lastMessage?.messageType === "video"
-                        ? "🎥 Video"
-                        : conversation.lastMessage?.messageType === "audio"
-                          ? "🎙 Voice message"
-                          : conversation.lastMessage?.messageType === "document"
-                            ? "📎 Document"
-                            : "Start a conversation");
-
-                  return (
-                    <button
-                      key={getId(conversation)}
-                      onClick={() => handleSelectConversation(conversation)}
-                      className={`flex w-full items-center gap-3 border-b border-[#252525] px-5 py-4 text-left hover:bg-[#1c1c1c] ${
-                        getId(selectedConversation) === getId(conversation)
-                          ? "bg-[#1c1c1c]"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030] text-lg font-semibold">
-                        {avatar ? (
-                          <img
-                            src={avatar}
-                            alt={title}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          group
-                            ? "👥"
-                            : title.charAt(0).toUpperCase()
+                      {showArchived &&
+                        archivedConversations.map((conversation) =>
+                          renderConversationItem(conversation)
                         )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-3">
-                          <h2 className="truncate text-sm font-semibold">
-                            {title}
-                          </h2>
-
-                          {conversation.updatedAt && (
-                            <span className="text-xs text-gray-500">
-                              {new Date(
-                                conversation.updatedAt
-                              ).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit"
-                              })}
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="mt-1 truncate text-xs text-gray-500">
-                          {group ? "👥 " : ""}
-                          {preview}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })
+                    </div>
+                  )}
+                </>
               )}
             </div>
+          )
           )}
         </aside>
 
@@ -1810,6 +2455,21 @@ export default function ChatPage() {
                           : "Offline"}
                   </p>
                 </div>
+
+                {connectionState !== "connected" && (
+                  <span
+                    title="Connection status"
+                    className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
+                      connectionState === "reconnecting"
+                        ? "bg-yellow-900/60 text-yellow-300"
+                        : "bg-red-900/60 text-red-300"
+                    }`}
+                  >
+                    {connectionState === "reconnecting"
+                      ? "Reconnecting..."
+                      : "Disconnected"}
+                  </span>
+                )}
 
                 {isGroup && (
                   <button
@@ -2072,12 +2732,74 @@ export default function ChatPage() {
                           const status = getMessageStatus(message);
 
                           const sender = message.sender;
+                          const messageId = getId(message);
+                          const isHighlighted =
+                            highlightedMessageId === messageId;
+
+                          const reactions = Array.isArray(
+                            message.reactions
+                          )
+                            ? message.reactions
+                            : [];
+
+                          const myReaction = reactions.find(
+                            (reaction) =>
+                              getId(reaction.user) === currentUserId
+                          );
+
+                          const reactionGroups = Object.values(
+                            reactions.reduce((groups, reaction) => {
+                              const existing = groups[reaction.emoji];
+
+                              if (existing) {
+                                existing.count += 1;
+
+                                if (
+                                  getId(reaction.user) === currentUserId
+                                ) {
+                                  existing.mine = true;
+                                }
+
+                                return groups;
+                              }
+
+                              groups[reaction.emoji] = {
+                                emoji: reaction.emoji,
+                                count: 1,
+                                mine:
+                                  getId(reaction.user) === currentUserId
+                              };
+
+                              return groups;
+                            }, {})
+                          );
+
+                          const replyTo = message.replyTo;
+
+                          const replyPreviewText = replyTo
+                            ? replyTo.deletedForEveryone
+                              ? "This message was deleted."
+                              : replyTo.text?.trim()
+                                ? replyTo.text
+                                : replyTo.messageType === "image"
+                                  ? "📷 Photo"
+                                  : replyTo.messageType === "video"
+                                    ? "🎥 Video"
+                                    : replyTo.messageType === "audio"
+                                      ? "🎙 Voice message"
+                                      : "📎 Document"
+                            : "";
 
                           return (
                             <div
-                              key={getId(message)}
-                              className={`group mb-3 flex flex-col ${
+                              key={messageId}
+                              data-message-id={messageId}
+                              className={`group mb-3 flex flex-col rounded-lg ${
                                 isMine ? "items-end" : "items-start"
+                              } ${
+                                isHighlighted
+                                  ? "bg-green-500/10 ring-1 ring-green-500/60"
+                                  : ""
                               }`}
                             >
                               <div
@@ -2085,12 +2807,37 @@ export default function ChatPage() {
                                   isMine
                                     ? "bg-green-700 text-white"
                                     : "bg-[#242424] text-gray-100"
+                                } ${
+                                  isHighlighted
+                                    ? "ring-2 ring-green-400"
+                                    : ""
                                 }`}
                               >
                                 {isGroup && !isMine && !isDeleted && (
                                   <p className="mb-1 text-xs font-semibold text-green-400">
                                     {sender?.name || "Group Member"}
                                   </p>
+                                )}
+
+                                {replyTo && !isDeleted && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      scrollToMessage(getId(replyTo))
+                                    }
+                                    className="mb-1 block w-full rounded border-l-2 border-green-400 bg-black/20 px-2 py-1 text-left"
+                                  >
+                                    <p className="truncate text-[11px] font-semibold text-green-300">
+                                      {getId(replyTo.sender) ===
+                                      currentUserId
+                                        ? "You"
+                                        : replyTo.sender?.name ||
+                                          "Member"}
+                                    </p>
+                                    <p className="truncate text-[11px] text-gray-300">
+                                      {replyPreviewText}
+                                    </p>
+                                  </button>
                                 )}
 
                                 {isDeleted ? (
@@ -2106,7 +2853,7 @@ export default function ChatPage() {
                                           message={message}
                                           onDownload={handleDownloadMedia}
                                           downloading={
-                                            downloadingMessageId === getId(message)
+                                            downloadingMessageId === messageId
                                           }
                                         />
                                       )}
@@ -2156,12 +2903,87 @@ export default function ChatPage() {
                                 </div>
                               </div>
 
+                              {reactionGroups.length > 0 && (
+                                <div
+                                  className={`mt-1 flex max-w-[75%] flex-wrap gap-1 ${
+                                    isMine
+                                      ? "justify-end"
+                                      : "justify-start"
+                                  }`}
+                                >
+                                  {reactionGroups.map((group) => (
+                                    <button
+                                      key={group.emoji}
+                                      type="button"
+                                      title={
+                                        group.mine
+                                          ? "Remove your reaction"
+                                          : "React with this emoji"
+                                      }
+                                      onClick={() =>
+                                        handleSelectReaction(
+                                          message,
+                                          group.emoji
+                                        )
+                                      }
+                                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
+                                        group.mine
+                                          ? "bg-green-600/40 text-white ring-1 ring-green-500"
+                                          : "bg-[#2a2a2a] text-gray-200 hover:bg-[#333333]"
+                                      }`}
+                                    >
+                                      <span>{group.emoji}</span>
+                                      {group.count > 1 && (
+                                        <span>{group.count}</span>
+                                      )}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+
                               {!isDeleted && (
                                 <div
                                   className={`mt-1 flex gap-3 text-[11px] text-gray-500 ${
                                     isMine ? "justify-end" : "justify-start"
                                   }`}
                                 >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleStartReply(message)
+                                    }
+                                    className="hover:text-gray-200"
+                                  >
+                                    Reply
+                                  </button>
+
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleToggleReactionPicker(message)
+                                      }
+                                      className="hover:text-gray-200"
+                                    >
+                                      {myReaction?.emoji || "😊 React"}
+                                    </button>
+
+                                    {reactPickerMessageId === messageId && (
+                                      <ReactionPicker
+                                        currentEmoji={myReaction?.emoji}
+                                        onSelect={(emoji) =>
+                                          handleSelectReaction(
+                                            message,
+                                            emoji
+                                          )
+                                        }
+                                        onClose={() =>
+                                          setReactPickerMessageId(null)
+                                        }
+                                      />
+                                    )}
+                                  </div>
+
                                   {isMine && (
                                     <button
                                       type="button"
@@ -2215,6 +3037,32 @@ export default function ChatPage() {
                   </button>
                 )}
               </div>
+
+              {/* REPLY PREVIEW BAR */}
+              {replyTarget && !editingMessageId && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#252525] bg-[#161616] px-4 py-2">
+                  <div className="min-w-0 flex-1 border-l-2 border-green-500 pl-3">
+                    <p className="truncate text-xs font-semibold text-green-400">
+                      Replying to{" "}
+                      {getId(replyTarget.sender) === currentUserId
+                        ? "yourself"
+                        : replyTarget.sender?.name || "message"}
+                    </p>
+                    <p className="truncate text-xs text-gray-400">
+                      {replyTargetPreview}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleCancelReply}
+                    title="Cancel reply"
+                    className="shrink-0 text-gray-400 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
 
               {/* EDITING BAR */}
               {editingMessageId && (
@@ -2332,6 +3180,38 @@ export default function ChatPage() {
           )}
         </section>
       </section>
+
+      {/* STATUS UPDATES */}
+      {showStatuses && (
+        <StatusList
+          groups={statusGroups}
+          currentUserId={currentUserId}
+          isLoading={isLoadingStatuses}
+          error={statusError}
+          onOpenGroup={(group) => setStatusViewerGroup(group)}
+          onOpenCreator={() => setShowStatusCreator(true)}
+          onClose={closeStatuses}
+        />
+      )}
+
+      {statusViewerGroup && (
+        <StatusViewer
+          group={statusViewerGroup}
+          currentUserId={currentUserId}
+          onClose={() => setStatusViewerGroup(null)}
+          onStatusDeleted={handleStatusDeleted}
+          onAddStatus={() => setShowStatusCreator(true)}
+        />
+      )}
+
+      {/* Rendered after the viewer so it stacks on top when
+          opened from within it. */}
+      {showStatuses && showStatusCreator && (
+        <StatusCreator
+          onCreated={handleStatusCreated}
+          onClose={() => setShowStatusCreator(false)}
+        />
+      )}
     </main>
   );
 }

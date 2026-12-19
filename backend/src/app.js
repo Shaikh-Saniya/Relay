@@ -9,6 +9,8 @@ import userRoutes from "./modules/users/routes.js";
 import authRoutes from "./modules/auth/routes.js";
 import chatRoutes from "./modules/chat/routes.js";
 import contactRoutes from "./modules/contacts/contact.routes.js";
+import notificationRoutes from "./modules/notifications/routes.js";
+import statusRoutes from "./modules/status/routes.js";
 
 import { errorHandler } from "./middleware/error.js";
 
@@ -36,6 +38,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/contacts", contactRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/statuses", statusRoutes);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({

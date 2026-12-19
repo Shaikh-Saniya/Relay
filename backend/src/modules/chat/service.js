@@ -3,11 +3,31 @@ import mongoose from "mongoose";
 import { Conversation } from "../../models/conversation.js";
 import { Message } from "../../models/message.js";
 import { User } from "../../models/user.js";
+import { ConversationPreference } from "../../models/conversation-preference.js";
 import { AppError } from "../../utils/app-error.js";
 
 
 const participantFields =
   "_id name username email avatar about";
+
+const replyToFields =
+  "text messageType deletedForEveryone sender attachment";
+
+const messagePopulate = [
+  { path: "sender", select: participantFields },
+  {
+    path: "replyTo",
+    select: replyToFields,
+    populate: { path: "sender", select: "_id name" }
+  }
+];
+
+export const ALLOWED_REACTION_EMOJIS = [
+  "👍", "❤️", "😂", "😮", "😢", "🙏",
+  "🔥", "🎉", "😍", "🤣", "😘", "😎",
+  "😭", "👏", "🙌", "💪", "✨", "💯",
+  "🤔", "😅", "😊", "🥳", "😡", "👌"
+];
 
 const populateConversation = (query) =>
   query
@@ -88,12 +108,93 @@ export const createConversation = async (
   );
 };
 
-export const getConversations = async (currentUserId) => {
+export const createGroupConversation = async (
+  currentUserId,
+  groupName,
+  memberIds
+) => {
+  if (typeof groupName !== "string" || !groupName.trim()) {
+    throw new AppError(400, "Group name is required");
+  }
+
+  if (groupName.trim().length > 100) {
+    throw new AppError(400, "Group name cannot exceed 100 characters");
+  }
+
+  if (!Array.isArray(memberIds)) {
+    throw new AppError(400, "Member IDs must be an array");
+  }
+
+  const uniqueIds = [
+    ...new Set([currentUserId.toString(), ...memberIds.map(String)])
+  ];
+
+  if (uniqueIds.length < 2) {
+    throw new AppError(400, "A group must have at least 2 members");
+  }
+
+  if (uniqueIds.some((id) => !mongoose.isValidObjectId(id))) {
+    throw new AppError(400, "Invalid member ID");
+  }
+
+  const users = await User.find({
+    _id: { $in: uniqueIds }
+  }).select("_id");
+
+  if (users.length !== uniqueIds.length) {
+    throw new AppError(404, "One or more users were not found");
+  }
+
+  const conversation = await Conversation.create({
+    participants: uniqueIds,
+    isGroup: true,
+    groupName: groupName.trim(),
+    createdBy: currentUserId,
+    admins: [currentUserId]
+  });
+
   return populateConversation(
+    Conversation.findById(conversation._id)
+  );
+};
+
+export const getConversations = async (currentUserId) => {
+  const conversations = await populateConversation(
     Conversation.find({ participants: currentUserId })
   )
     .sort({ updatedAt: -1 })
     .lean();
+
+  const preferences = await ConversationPreference.find({
+    user: currentUserId
+  }).lean();
+
+  const preferenceMap = new Map(
+    preferences.map((preference) => [
+      preference.conversation.toString(),
+      preference
+    ])
+  );
+
+  const now = new Date();
+
+  return conversations.map((conversation) => {
+    const preference = preferenceMap.get(
+      conversation._id.toString()
+    );
+
+    const isMuted = Boolean(preference?.isMuted) && (
+      !preference?.mutedUntil ||
+      new Date(preference.mutedUntil) > now
+    );
+
+    return {
+      ...conversation,
+      isArchived: Boolean(preference?.isArchived),
+      isMuted,
+      mutedUntil: preference?.mutedUntil || null
+    };
+  });
 };
 
 export const getMessages = async (
@@ -121,7 +222,7 @@ export const getMessages = async (
     conversation: conversationId,
     deletedFor: { $ne: currentUserId }
   })
-    .populate("sender", participantFields)
+    .populate(messagePopulate)
     .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
     .limit(limit)
@@ -130,10 +231,35 @@ export const getMessages = async (
   return messages.reverse();
 };
 
+export const validateReplyTarget = async (
+  conversationId,
+  replyTo
+) => {
+  if (replyTo === undefined || replyTo === null || replyTo === "") {
+    return null;
+  }
+
+  if (!mongoose.isValidObjectId(replyTo)) {
+    throw new AppError(400, "Invalid reply reference");
+  }
+
+  const original = await Message.findOne({
+    _id: replyTo,
+    conversation: conversationId
+  }).select("_id");
+
+  if (!original) {
+    throw new AppError(400, "Reply message not found");
+  }
+
+  return original._id;
+};
+
 export const sendMessage = async (
   currentUserId,
   conversationId,
-  text
+  text,
+  replyTo
 ) => {
   if (!mongoose.isValidObjectId(conversationId)) {
     throw new AppError(400, "Invalid conversation");
@@ -158,24 +284,28 @@ export const sendMessage = async (
     throw new AppError(404, "Conversation not found");
   }
 
+  const replyTargetId = await validateReplyTarget(
+    conversationId,
+    replyTo
+  );
+
   const message = await Message.create({
     conversation: conversationId,
     sender: currentUserId,
-    text: messageText
+    text: messageText,
+    replyTo: replyTargetId
   });
 
   await Conversation.findByIdAndUpdate(conversationId, {
     $set: { lastMessage: message._id }
   });
 
-  return Message.findById(message._id)
-    .populate("sender", participantFields)
-    .lean();
+  return getPopulatedMessage(message._id);
 };
 
 const getPopulatedMessage = (messageId) =>
   Message.findById(messageId)
-    .populate("sender", participantFields)
+    .populate(messagePopulate)
     .lean();
 
 const assertConversationMembership = async (
@@ -664,3 +794,275 @@ export const updateGroupAdmin = async (
   return populateGroup(conversation._id);
 };
 
+
+// --------------------------------
+// MESSAGE REACTIONS
+// --------------------------------
+
+export const reactToMessage = async (
+  currentUserId,
+  conversationId,
+  messageId,
+  emoji
+) => {
+  await assertConversationMembership(currentUserId, conversationId);
+
+  const message = await getConversationMessage(
+    conversationId,
+    messageId
+  );
+
+  if (message.deletedForEveryone) {
+    throw new AppError(
+      400,
+      "Deleted messages cannot be reacted to"
+    );
+  }
+
+  if (
+    typeof emoji !== "string" ||
+    !ALLOWED_REACTION_EMOJIS.includes(emoji)
+  ) {
+    throw new AppError(400, "Invalid reaction emoji");
+  }
+
+  const userId = new mongoose.Types.ObjectId(currentUserId);
+
+  // Documents created before the reactions field existed may be
+  // missing the field or hold an explicit null, so never assume
+  // the hydrated value is an array.
+  const existingReactions = Array.isArray(message.reactions)
+    ? message.reactions
+    : [];
+
+  const existing = existingReactions.find(
+    (reaction) => reaction.user.toString() === currentUserId
+  );
+
+  if (existing && existing.emoji === emoji) {
+    // Selecting the same emoji again removes the reaction.
+    await Message.updateOne(
+      { _id: message._id },
+      { $pull: { reactions: { user: userId } } }
+    );
+  } else {
+    // Atomically replace any existing reaction from this user.
+    // $ifNull keeps the pipeline safe for missing/null reactions.
+    await Message.updateOne(
+      { _id: message._id },
+      [
+        {
+          $set: {
+            reactions: {
+              $concatArrays: [
+                {
+                  $filter: {
+                    input: { $ifNull: ["$reactions", []] },
+                    as: "item",
+                    cond: {
+                      $ne: ["$$item.user", userId]
+                    }
+                  }
+                },
+                [{ user: userId, emoji, createdAt: new Date() }]
+              ]
+            }
+          }
+        }
+      ],
+      { updatePipeline: true }
+    );
+  }
+
+  const updated = await Message.findById(message._id)
+    .select("reactions")
+    .lean();
+
+  return updated.reactions || [];
+};
+
+// --------------------------------
+// MESSAGE SEARCH
+// --------------------------------
+
+const escapeRegExp = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const searchMessages = async (
+  currentUserId,
+  query,
+  conversationId,
+  pageNumber
+) => {
+  if (typeof query !== "string" || !query.trim()) {
+    throw new AppError(400, "Search query is required");
+  }
+
+  const normalizedQuery = query.trim();
+
+  if (normalizedQuery.length > 200) {
+    throw new AppError(400, "Search query is too long");
+  }
+
+  const filter = {
+    deletedForEveryone: false,
+    deletedFor: { $ne: currentUserId },
+    text: {
+      $regex: escapeRegExp(normalizedQuery),
+      $options: "i"
+    }
+  };
+
+  if (conversationId) {
+    await assertConversationMembership(
+      currentUserId,
+      conversationId
+    );
+
+    filter.conversation = conversationId;
+  }
+
+  const page = Math.max(Number.parseInt(pageNumber, 10) || 1, 1);
+  const limit = 20;
+
+  return Message.find(filter)
+    .populate("sender", participantFields)
+    .populate({
+      path: "conversation",
+      select: "participants isGroup groupName groupImage"
+    })
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean();
+};
+
+// --------------------------------
+// CONVERSATION PREFERENCES
+// (archive and mute)
+// --------------------------------
+
+const upsertPreference = async (
+  currentUserId,
+  conversationId,
+  updates
+) => {
+  await assertConversationMembership(currentUserId, conversationId);
+
+  return ConversationPreference.findOneAndUpdate(
+    { user: currentUserId, conversation: conversationId },
+    { $set: updates },
+    {
+      upsert: true,
+      returnDocument: "after",
+      setDefaultsOnInsert: true
+    }
+  ).lean();
+};
+
+export const setArchivePreference = async (
+  currentUserId,
+  conversationId,
+  isArchived
+) => {
+  if (typeof isArchived !== "boolean") {
+    throw new AppError(400, "isArchived must be true or false");
+  }
+
+  const preference = await upsertPreference(
+    currentUserId,
+    conversationId,
+    { isArchived }
+  );
+
+  return {
+    conversationId: String(conversationId),
+    isArchived: preference.isArchived,
+    isMuted: preference.isMuted,
+    mutedUntil: preference.mutedUntil || null
+  };
+};
+
+export const setMutePreference = async (
+  currentUserId,
+  conversationId,
+  durationMinutes
+) => {
+  let mutedUntil = null;
+
+  if (
+    durationMinutes !== undefined &&
+    durationMinutes !== null &&
+    durationMinutes !== ""
+  ) {
+    const minutes = Number(durationMinutes);
+
+    if (
+      !Number.isInteger(minutes) ||
+      minutes <= 0 ||
+      minutes > 525600
+    ) {
+      throw new AppError(
+        400,
+        "Mute duration must be between 1 minute and 1 year"
+      );
+    }
+
+    mutedUntil = new Date(Date.now() + minutes * 60 * 1000);
+  }
+
+  const preference = await upsertPreference(
+    currentUserId,
+    conversationId,
+    { isMuted: true, mutedUntil }
+  );
+
+  return {
+    conversationId: String(conversationId),
+    isArchived: preference.isArchived,
+    isMuted: preference.isMuted,
+    mutedUntil: preference.mutedUntil || null
+  };
+};
+
+export const clearMutePreference = async (
+  currentUserId,
+  conversationId
+) => {
+  const preference = await upsertPreference(
+    currentUserId,
+    conversationId,
+    { isMuted: false, mutedUntil: null }
+  );
+
+  return {
+    conversationId: String(conversationId),
+    isArchived: preference.isArchived,
+    isMuted: preference.isMuted,
+    mutedUntil: preference.mutedUntil || null
+  };
+};
+
+export const getArchivedConversations = async (currentUserId) => {
+  const preferences = await ConversationPreference.find({
+    user: currentUserId,
+    isArchived: true
+  }).select("conversation");
+
+  const conversationIds = preferences.map(
+    (preference) => preference.conversation
+  );
+
+  if (conversationIds.length === 0) {
+    return [];
+  }
+
+  return populateConversation(
+    Conversation.find({
+      _id: { $in: conversationIds },
+      participants: currentUserId
+    })
+  )
+    .sort({ updatedAt: -1 })
+    .lean();
+};

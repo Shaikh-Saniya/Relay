@@ -28,6 +28,38 @@ export const chatService = {
     return response.data.conversation || response.data.group;
   },
 
+  async getArchivedConversations() {
+    const response = await apiClient.get("/chat/conversations/archived");
+
+    return response.data.conversations;
+  },
+
+  async archiveConversation(conversationId, isArchived) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/archive`,
+      { isArchived }
+    );
+
+    return response.data;
+  },
+
+  async muteConversation(conversationId, durationMinutes) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/mute`,
+      durationMinutes ? { durationMinutes } : {}
+    );
+
+    return response.data;
+  },
+
+  async unmuteConversation(conversationId) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/unmute`
+    );
+
+    return response.data;
+  },
+
   // -------------------------------
   // GROUP MANAGEMENT
   // -------------------------------
@@ -87,21 +119,43 @@ export const chatService = {
   // MESSAGES
   // -------------------------------
 
-  async getMessages(conversationId) {
+  async getMessages(conversationId, page = 1) {
     const response = await apiClient.get(
-      `/chat/conversations/${conversationId}/messages`
+      `/chat/conversations/${conversationId}/messages`,
+      { params: { page } }
     );
 
     return response.data.messages;
   },
 
-  async sendMessage(conversationId, text) {
+  async sendMessage(conversationId, text, replyTo) {
     const response = await apiClient.post(
       `/chat/conversations/${conversationId}/messages`,
-      { text }
+      { text, ...(replyTo ? { replyTo } : {}) }
     );
 
     return response.data.message;
+  },
+
+  async reactToMessage(conversationId, messageId, emoji) {
+    const response = await apiClient.patch(
+      `/chat/conversations/${conversationId}/messages/${messageId}/reactions`,
+      { emoji }
+    );
+
+    return response.data.reactions;
+  },
+
+  async searchMessages(query, conversationId, page = 1) {
+    const response = await apiClient.get("/chat/messages/search", {
+      params: {
+        q: query,
+        ...(conversationId ? { conversationId } : {}),
+        page
+      }
+    });
+
+    return response.data.messages;
   },
 
   async editMessage(conversationId, messageId, text) {
@@ -149,9 +203,13 @@ export const chatService = {
   // MEDIA
   // -------------------------------
 
-  async uploadMedia(conversationId, file) {
+  async uploadMedia(conversationId, file, replyTo) {
     const formData = new FormData();
     formData.append("file", file);
+
+    if (replyTo) {
+      formData.append("replyTo", replyTo);
+    }
 
     const response = await apiClient.post(
       `/chat/conversations/${conversationId}/media`,

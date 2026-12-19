@@ -4,6 +4,7 @@ import {
   createConversation,
   createGroupConversation,
   getConversations,
+  getArchivedConversations,
   getMessages,
   sendMessage,
   editMessage,
@@ -11,6 +12,11 @@ import {
   deleteMessageForEveryone,
   markMessageDelivered,
   markMessagesRead,
+  reactToMessage,
+  searchMessages,
+  setArchivePreference,
+  setMutePreference,
+  clearMutePreference,
   getGroupDetails,
   updateGroupDetails,
   addGroupMembers,
@@ -22,6 +28,7 @@ import {
   uploadChatMessage,
   downloadChatAttachment
 } from "./media.service.js";
+import { createMessageNotifications } from "../notifications/service.js";
 
 const handleError = (error, res) => {
   console.error(error);
@@ -126,7 +133,8 @@ export const sendMessageController = async (req, res) => {
     const message = await sendMessage(
       req.user.id,
       req.params.conversationId,
-      req.body.text
+      req.body.text,
+      req.body.replyTo
     );
 
     const io = req.app.get("io");
@@ -137,6 +145,12 @@ export const sendMessageController = async (req, res) => {
         message
       );
     }
+
+    await createMessageNotifications(
+      io,
+      req.params.conversationId,
+      message
+    );
 
     res.status(201).json({ success: true, message });
   } catch (error) {
@@ -252,7 +266,8 @@ export const uploadChatMessageController = async (req, res) => {
     const message = await uploadChatMessage(
       req.user.id,
       req.params.conversationId,
-      req.file
+      req.file,
+      req.body.replyTo
     );
 
     const io = req.app.get("io");
@@ -263,6 +278,12 @@ export const uploadChatMessageController = async (req, res) => {
         message
       );
     }
+
+    await createMessageNotifications(
+      io,
+      req.params.conversationId,
+      message
+    );
 
     res.status(201).json({
       success: true,
@@ -454,3 +475,109 @@ export const updateGroupAdminController = async (req, res) => {
   }
 };
 
+
+// --------------------------------
+// MESSAGE REACTIONS
+// --------------------------------
+
+export const reactToMessageController = async (req, res) => {
+  try {
+    const reactions = await reactToMessage(
+      req.user.id,
+      req.params.conversationId,
+      req.params.messageId,
+      req.body.emoji
+    );
+
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(`conversation:${req.params.conversationId}`).emit(
+        "message-reaction-updated",
+        {
+          conversationId: String(req.params.conversationId),
+          messageId: String(req.params.messageId),
+          reactions
+        }
+      );
+    }
+
+    res.json({ success: true, reactions });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+// --------------------------------
+// MESSAGE SEARCH
+// --------------------------------
+
+export const searchMessagesController = async (req, res) => {
+  try {
+    const messages = await searchMessages(
+      req.user.id,
+      req.query.q,
+      req.query.conversationId,
+      req.query.page
+    );
+
+    res.json({ success: true, messages });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+// --------------------------------
+// CONVERSATION PREFERENCES
+// --------------------------------
+
+export const getArchivedConversationsController = async (req, res) => {
+  try {
+    const conversations = await getArchivedConversations(req.user.id);
+
+    res.json({ success: true, conversations });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const archiveConversationController = async (req, res) => {
+  try {
+    const preference = await setArchivePreference(
+      req.user.id,
+      req.params.conversationId,
+      req.body.isArchived
+    );
+
+    res.json({ success: true, ...preference });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const muteConversationController = async (req, res) => {
+  try {
+    const preference = await setMutePreference(
+      req.user.id,
+      req.params.conversationId,
+      req.body.durationMinutes
+    );
+
+    res.json({ success: true, ...preference });
+  } catch (error) {
+    handleError(error, res);
+  }
+};
+
+export const unmuteConversationController = async (req, res) => {
+  try {
+    const preference = await clearMutePreference(
+      req.user.id,
+      req.params.conversationId
+    );
+
+    res.json({ success: true, ...preference });
+  } catch (error) {
+    handleError(error, res);
+  }
+};

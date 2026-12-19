@@ -28,6 +28,16 @@ const mediaTypes = [
   "audio/x-wav"
 ];
 
+const statusTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime"
+];
+
 const createUploader = (allowedTypes, maxSize) =>
   multer({
     storage: multer.memoryStorage(),
@@ -63,5 +73,11 @@ const mediaUpload = createUploader(
   25 * 1024 * 1024
 );
 
+const statusUpload = createUploader(
+  statusTypes,
+  25 * 1024 * 1024
+);
+
 export const uploadAvatar = avatarUpload.single("avatar");
 export const uploadChatMedia = mediaUpload.single("file");
+export const uploadStatusMedia = statusUpload.single("file");

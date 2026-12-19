@@ -13,6 +13,19 @@ const attachmentSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const reactionSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true
+    },
+    emoji: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+  },
+  { _id: false }
+);
+
 const messageSchema = new mongoose.Schema(
   {
     conversation: {
@@ -67,6 +80,15 @@ const messageSchema = new mongoose.Schema(
     deletedForEveryone: {
       type: Boolean,
       default: false
+    },
+    reactions: {
+      type: [reactionSchema],
+      default: []
+    },
+    replyTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+      default: null
     }
   },
   { timestamps: true }

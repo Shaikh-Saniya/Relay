@@ -7,6 +7,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { Conversation } from "../../models/conversation.js";
 import { Message } from "../../models/message.js";
 import { AppError } from "../../utils/app-error.js";
+import { validateReplyTarget } from "./service.js";
 
 const participantFields = "_id name username email avatar about";
 
@@ -91,13 +92,19 @@ const uploadToCloudinary = (file) =>
 export const uploadChatMessage = async (
   userId,
   conversationId,
-  file
+  file,
+  replyTo
 ) => {
   await assertMembership(userId, conversationId);
 
   if (!file) {
     throw new AppError(400, "Please select a file");
   }
+
+  const replyTargetId = await validateReplyTarget(
+    conversationId,
+    replyTo
+  );
 
   const result = await uploadToCloudinary(file);
 
@@ -107,6 +114,7 @@ export const uploadChatMessage = async (
       sender: userId,
       text: "",
       messageType: getMessageType(file.mimetype),
+      replyTo: replyTargetId,
       attachment: {
         url: result.secure_url,
         publicId: result.public_id,
@@ -122,7 +130,14 @@ export const uploadChatMessage = async (
     });
 
     return Message.findById(message._id)
-      .populate("sender", participantFields)
+      .populate([
+        { path: "sender", select: participantFields },
+        {
+          path: "replyTo",
+          select: "text messageType deletedForEveryone sender attachment",
+          populate: { path: "sender", select: "_id name" }
+        }
+      ])
       .lean();
   } catch (error) {
     // Do not leave an orphaned Cloudinary file if DB saving fails.
