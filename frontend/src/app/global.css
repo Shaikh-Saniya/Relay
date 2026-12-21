@@ -1,5 +1,49 @@
-
 @import "tailwindcss";
+
+/* ---------------------------------- */
+/* SUNDOWN design tokens              */
+/* ---------------------------------- */
+
+@theme {
+  --color-sd-bg: #15111f;
+  --color-sd-rail: #110d1a;
+  --color-sd-panel: #1c1729;
+  --color-sd-card: #251e35;
+  --color-sd-border: #30274a;
+  --color-sd-primary: #bd4a7e;
+  --color-sd-primary-hover: #a83e6f;
+  --color-sd-violet: #6b51a8;
+  --color-sd-violet-hover: #5b4392;
+  --color-sd-pink: #f0a6c6;
+  --color-sd-violet-text: #b7a2e6;
+  --color-sd-text: #f4eef6;
+  --color-sd-muted: #ada4b9;
+  --color-sd-faint: #a69db2;
+  --color-sd-icon: #2c2440;
+  --color-sd-icon-hover: #3a2e52;
+  --color-sd-raised: #41345a;
+  --color-sd-raised-hover: #4d3e69;
+  --color-sd-modal: #221b31;
+  --color-sd-bubble-in: #2c2440;
+  --color-sd-bubble-in-hover: #332a49;
+  --color-sd-bubble-out: #b04677;
+  --color-sd-bubble-out-deep: #85345d;
+  --color-sd-thread-active: #342748;
+  --color-sd-thread-hover: #2a2139;
+  --color-sd-chip-active: #432a46;
+  --color-sd-success: #78d0a3;
+  --color-sd-warning: #dfb08f;
+  --color-sd-danger: #e5738c;
+  --color-sd-input: #28203a;
+
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), "Barlow Condensed",
+    ui-sans-serif, sans-serif;
+}
+
+/* ---------------------------------- */
+/* Base                               */
+/* ---------------------------------- */
 
 * {
   box-sizing: border-box;
@@ -13,6 +57,68 @@ body {
 }
 
 body {
-  font-family: Arial, Helvetica, sans-serif;
-  background: #f3f4f6;
+  font-family: var(--font-sans);
+  background: #15111f;
+  color: #f4eef6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+::selection {
+  background: #bd4a7e;
+  color: #fff;
+}
+
+/* ---------------------------------- */
+/* Scrollbars                         */
+/* ---------------------------------- */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #30274a transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #30274a;
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #3d3160;
+}
+
+/* ---------------------------------- */
+/* Focus / motion                     */
+/* ---------------------------------- */
+
+:focus-visible {
+  outline: 2px solid #bd4a7e;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Native date/time inputs follow the dark theme */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.8);
 }

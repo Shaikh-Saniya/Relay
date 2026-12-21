@@ -1,3 +1,4 @@
+import { dmSans, barlowCondensed } from "./fonts";
 
 import "./global.css";
 
@@ -8,10 +9,11 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body>
-        {children}
-      </body>
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${barlowCondensed.variable}`}
+    >
+      <body>{children}</body>
     </html>
   );
 }

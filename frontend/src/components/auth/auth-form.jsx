@@ -72,12 +72,12 @@ export default function AuthForm({ mode }) {
               required
               minLength={2}
               maxLength={60}
-              className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600"
+              className="w-full rounded-lg border border-[#30274a] bg-sd-input p-3 outline-none text-sd-text focus:border-sd-primary"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label className="mb-2 block text-sm font-medium text-sd-text">
               Username
             </label>
 
@@ -90,7 +90,7 @@ export default function AuthForm({ mode }) {
               minLength={3}
               maxLength={30}
               pattern="[a-zA-Z0-9_]+"
-              className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600"
+              className="w-full rounded-lg border border-[#30274a] bg-sd-input p-3 outline-none text-sd-text focus:border-sd-primary"
             />
           </div>
         </>
@@ -108,7 +108,7 @@ export default function AuthForm({ mode }) {
           onChange={(event) => setEmail(event.target.value)}
           required
           maxLength={254}
-          className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600"
+          className="w-full rounded-lg border border-[#30274a] p-3 outline-none focus:border-sd-primary"
         />
       </div>
 
@@ -125,7 +125,7 @@ export default function AuthForm({ mode }) {
           required
           minLength={isRegister ? 8 : 1}
           maxLength={128}
-          className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600"
+          className="w-full rounded-lg border border-[#30274a] p-3 outline-none focus:border-sd-primary"
         />
       </div>
 
@@ -138,7 +138,7 @@ export default function AuthForm({ mode }) {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-green-700 p-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50"
+        className="w-full rounded-lg bg-sd-primary p-3 font-semibold text-white transition hover:bg-sd-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading
           ? "Please wait..."
