@@ -1738,14 +1738,6 @@ export default function ChatPage() {
   // REACTIONS AND REPLIES
   // --------------------------------
 
-  const handleToggleReactionPicker = (message) => {
-    const messageId = getId(message);
-
-    setReactPickerMessageId((current) =>
-      current === messageId ? null : messageId
-    );
-  };
-
   const handleSelectReaction = async (message, emoji) => {
     const conversation = selectedConversationRef.current;
     if (!conversation) return;
@@ -4214,13 +4206,14 @@ export default function ChatPage() {
                                       aria-expanded={
                                         openMessageMenuId === messageId
                                       }
-                                      onClick={() =>
+                                      onClick={() => {
+                                        setReactPickerMessageId(null);
                                         setOpenMessageMenuId((current) =>
                                           current === messageId
                                             ? null
                                             : messageId
-                                        )
-                                      }
+                                        );
+                                      }}
                                       className="rounded-full px-1.5 py-0.5 leading-none text-sd-faint opacity-70 transition-all hover:bg-sd-icon hover:text-sd-text hover:opacity-100 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                                     >
                                       ⋮
@@ -4276,8 +4269,8 @@ export default function ChatPage() {
                                             role="menuitem"
                                             onClick={() => {
                                               setOpenMessageMenuId(null);
-                                              handleToggleReactionPicker(
-                                                message
+                                              setReactPickerMessageId(
+                                                messageId
                                               );
                                             }}
                                             className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
@@ -4376,8 +4369,10 @@ export default function ChatPage() {
                 {hasNewMessages && (
                   <button
                     type="button"
-                    onClick={() => scrollToBottom("smooth")}
-                    className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full sd-grad-primary px-4 py-2 text-xs font-semibold text-white shadow-lg hover:brightness-110"
+                    onClick={() =>
+                      scrollToBottom("smooth")
+                    }
+                    className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-full sd-grad-primary px-4 py-2 text-xs font-semibold text-white shadow-lg hover:brightness-110"
                   >
                     New messages ↓
                   </button>
