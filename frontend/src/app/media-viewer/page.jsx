@@ -9,7 +9,7 @@ import { ToastProvider, useToast } from "@/components/ui/toast";
 
 import { Btn } from "@/components/ui/btn";
 import { Avatar } from "@/components/ui/avatar";
-import { Modal } from "@/components/ui/modal";
+import { Icon } from "@/components/ui/icons";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -17,8 +17,7 @@ const getId = (value) =>
 function MediaViewerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const user = useAuthStore((state) => state.user);
-  const { toast, setProviderRef } = useToast();
+  const { toast } = useToast();
 
   const conversationId = searchParams.get("conversation") || "";
   const messageId = searchParams.get("message") || "";
@@ -31,18 +30,18 @@ function MediaViewerContent() {
   const [total, setTotal] = useState(1);
 
   useEffect(() => {
-    setProviderRef({ add: (o) => toast(o) });
-  }, [toast]);
-
-  useEffect(() => {
     let active = true;
 
     if (!messageId || !conversationId) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        if (!active) return;
         setError("Missing media reference");
         setIsLoading(false);
       }, 0);
-      return;
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
     }
 
     chatService
@@ -60,10 +59,15 @@ function MediaViewerContent() {
         setMedia(msg);
 
         const mediaMessages = messages.filter(
-          (m) => m.attachment && m.messageType !== "gif" && m.messageType !== "sticker"
+          (m) =>
+            m.attachment &&
+            m.messageType !== "gif" &&
+            m.messageType !== "sticker"
         );
         setTotal(mediaMessages.length);
-        const foundIndex = mediaMessages.findIndex((m) => getId(m._id) === messageId);
+        const foundIndex = mediaMessages.findIndex(
+          (m) => getId(m._id) === messageId
+        );
         setIndex(foundIndex >= 0 ? foundIndex + 1 : 1);
       })
       .catch((e) => {
@@ -87,7 +91,10 @@ function MediaViewerContent() {
         conversationId,
         getId(media._id)
       );
-      toast({ title: "Downloaded", description: media.attachment.fileName || "Media saved." });
+      toast({
+        title: "Downloaded",
+        description: media.attachment.fileName || "Media saved.",
+      });
     } catch {
       toast({ title: "Download failed", variant: "error" });
     } finally {
@@ -101,8 +108,8 @@ function MediaViewerContent() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 text-sd-muted">
-        <div className="h-8 w-8 rounded-full bg-sd-raised animate-pulse" />
+      <div className="flex flex-col items-center justify-center gap-3 text-sd-muted">
+        <div className="sd-grad-avatar h-10 w-10 animate-pulse rounded-full" />
         <p className="text-sm">Loading media…</p>
       </div>
     );
@@ -110,10 +117,19 @@ function MediaViewerContent() {
 
   if (error || !media) {
     return (
-      <div className="flex flex-col items-center justify-center gap-4 text-sd-text">
-        <p className="text-sd-danger">{error || "Media not found"}</p>
-        <div className="flex gap-2">
-          <Btn variant="outline" size="sm" onClick={() => router.push(`/chat?conversation=${conversationId}`)}>
+      <div className="sd-grad-card flex flex-col items-center justify-center gap-4 rounded-[22px] border border-sd-border px-8 py-12 text-center text-sd-text">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
+          <Icon name="image" size={22} />
+        </span>
+        <p className="text-sm text-sd-danger">{error || "Media not found"}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Btn
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              router.push(`/chat?conversation=${conversationId}`)
+            }
+          >
             Back to conversation
           </Btn>
           <Btn variant="primary" size="sm" onClick={() => router.push("/chat")}>
@@ -131,73 +147,120 @@ function MediaViewerContent() {
   const senderName = sender.name || "Unknown User";
 
   return (
-    <div className="relative w-full max-w-[960px] max-h-[90vh] flex flex-col overflow-hidden rounded-xl border border-[#30274a] bg-sd-panel shadow-2xl">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2c2440] px-5 py-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Avatar src={sender.avatar?.url} name={senderName} size={32} />
+    <div className="relative flex max-h-[90vh] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border border-sd-raised sd-grad-panel shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Avatar src={sender.avatar?.url} name={senderName} size={34} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-sd-text truncate">{senderName}</h2>
-            <p className="text-[11px] text-sd-muted truncate">
-              {media.createdAt ? new Date(media.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}
+            <h2 className="truncate text-sm font-semibold text-sd-text">
+              {senderName}
+            </h2>
+            <p className="truncate text-[11px] text-sd-muted">
+              {media.createdAt
+                ? new Date(media.createdAt).toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : ""}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
-          <span className="text-[11px] text-sd-muted">{index} of {total}</span>
-          <Btn asChild variant="ghost" size="sm" title="Close" onClick={() => router.push(`/chat?conversation=${conversationId}`)}>
-            <button>✕</button>
-          </Btn>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-sd-icon px-2.5 py-1 text-[11px] text-sd-muted">
+            {index} of {total}
+          </span>
+          <button
+            type="button"
+            title="Close"
+            aria-label="Close media viewer"
+            onClick={handleOpenInConversation}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+          >
+            <Icon name="close" size={17} />
+          </button>
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center bg-sd-rail overflow-hidden">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#0e0a16]">
         {isImage && (
           <img
             src={attachment.url}
             alt={attachment.fileName || "Image"}
-            className="max-w-full max-h-full object-contain"
+            className="max-h-full max-w-full object-contain"
           />
         )}
         {isVideo && (
           <video
             src={attachment.url}
             controls
-            className="max-w-full max-h-full object-contain"
+            className="max-h-full max-w-full object-contain"
             aria-label="Video"
           />
         )}
         {!isImage && !isVideo && attachment && (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-[#30274a] bg-sd-card p-6">
-            <span className="text-4xl">📄</span>
-            <h3 className="text-sm font-semibold text-sd-text">{attachment.fileName || "File"}</h3>
+          <div className="sd-grad-card m-5 flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-border p-8 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl sd-grad-violet text-white">
+              <Icon name="file" size={26} />
+            </span>
+            <h3 className="max-w-xs truncate text-sm font-semibold text-sd-text">
+              {attachment.fileName || "File"}
+            </h3>
             <p className="text-xs text-sd-muted">{attachment.mimeType}</p>
-            <Btn variant="outline" size="sm" onClick={handleDownload} disabled={downloading}>
+            <Btn
+              variant="primary"
+              size="sm"
+              onClick={handleDownload}
+              disabled={downloading}
+            >
+              <Icon name="download" size={14} />
               {downloading ? "Downloading…" : "Download"}
             </Btn>
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between border-t border-[#2c2440] px-5 py-3">
-        <div className="text-xs text-sd-muted">
-          {attachment.fileName || "Media"} ·
-          {attachment.size ? `${(attachment.size / (1024 * 1024)).toFixed(2)} MB` : ""}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-sd-border px-5 py-3">
+        <div className="min-w-0 truncate text-xs text-sd-muted">
+          {attachment.fileName || "Media"}
+          {attachment.size
+            ? ` · ${(attachment.size / (1024 * 1024)).toFixed(2)} MB`
+            : ""}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Btn asChild variant="outline" size="sm" title="Download" onClick={handleDownload}>
-            <button disabled={downloading}>{downloading ? "↓…" : "↓ Download"}</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn
+            variant="outline"
+            size="sm"
+            title="Download"
+            onClick={handleDownload}
+            disabled={downloading}
+          >
+            <Icon name="download" size={14} />
+            {downloading ? "Saving…" : "Download"}
           </Btn>
-          <Btn asChild variant="outline" size="sm" title="Share" onClick={() => {
-            if (navigator.share) {
-              navigator.share({ title: attachment.fileName || "Media", url: attachment.url }).catch(() => {});
-            }
-          }}>
-            <button>↗ Share</button>
+          <Btn
+            variant="outline"
+            size="sm"
+            title="Share"
+            onClick={() => {
+              if (navigator.share) {
+                navigator
+                  .share({
+                    title: attachment.fileName || "Media",
+                    url: attachment.url,
+                  })
+                  .catch(() => {});
+              }
+            }}
+          >
+            <Icon name="share" size={14} />
+            Share
           </Btn>
-          <Btn asChild variant="primary" size="sm" onClick={handleOpenInConversation}>
-            <button>Open in conversation</button>
+          <Btn variant="primary" size="sm" onClick={handleOpenInConversation}>
+            Open in conversation
           </Btn>
         </div>
       </div>
@@ -208,8 +271,14 @@ function MediaViewerContent() {
 export default function MediaViewerPage() {
   return (
     <ToastProvider>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4">
-        <Suspense fallback={<div className="w-full max-w-[960px] flex items-center justify-center bg-sd-panel p-10 text-sd-muted">Loading media…</div>}>
+      <div className="sd-page-bg fixed inset-0 z-50 flex items-center justify-center p-4">
+        <Suspense
+          fallback={
+            <div className="sd-grad-card flex w-full max-w-[960px] items-center justify-center rounded-[22px] border border-sd-border p-10 text-sd-muted">
+              Loading media…
+            </div>
+          }
+        >
           <MediaViewerContent />
         </Suspense>
       </div>

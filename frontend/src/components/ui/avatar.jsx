@@ -7,26 +7,27 @@ export const Avatar = ({
   name = "",
   size = 40,
   className = "",
+  style,
   ...props
 }) => {
   const cls = cn(
-    "flex shrink-0 items-center justify-center overflow-hidden rounded-full text-white font-semibold",
+    "sd-grad-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white",
     className
   );
-  const style = {
+  const mergedStyle = {
     width: size,
     height: size,
-    fontSize: Math.round((size / 40) * 13),
+    fontSize: Math.round((size / 40) * 14),
+    ...style,
   };
 
   return (
-    <div {...props} style={style} className={cls}>
+    <div {...props} style={mergedStyle} className={cls}>
       {src ? (
         <img
           src={src}
           alt={name}
           className="h-full w-full object-cover"
-          aria-hidden="true"
         />
       ) : (
         (name.charAt(0) || "U").toUpperCase()

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import { cn } from "@/lib/utils";
 import { Btn } from "./btn";
+import { Icon } from "./icons";
 
 export const Modal = ({ open, onClose, title, children, className = "" }) => {
   useEffect(() => {
@@ -17,7 +19,7 @@ export const Modal = ({ open, onClose, title, children, className = "" }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -26,20 +28,26 @@ export const Modal = ({ open, onClose, title, children, className = "" }) => {
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-2xl rounded-xl border border-[#30274a] bg-sd-panel text-sd-text shadow-2xl flex flex-col max-h-[90vh]",
+          "sd-grad-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl",
           className
         )}
       >
         {title && (
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#2c2440] px-5 py-4">
-            <h2 className="text-lg font-semibold font-display">{title}</h2>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-4">
+            <h2 className="font-display text-xl font-semibold tracking-[0.04em]">
+              {title}
+            </h2>
             <Btn
               asChild
               variant="ghost"
-              className="text-xl text-sd-muted hover:text-sd-text p-0"
+              size="xs"
               title="Close"
+              aria-label="Close"
+              className="p-0 text-base"
             >
-              <button onClick={onClose}>✕</button>
+              <button onClick={onClose}>
+                <Icon name="close" size={18} />
+              </button>
             </Btn>
           </div>
         )}
@@ -48,7 +56,5 @@ export const Modal = ({ open, onClose, title, children, className = "" }) => {
     </div>
   );
 };
-
-import { cn } from "@/lib/utils";
 
 export default Modal;

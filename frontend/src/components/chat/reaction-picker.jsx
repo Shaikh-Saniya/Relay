@@ -14,20 +14,25 @@ export const ALL_REACTIONS = [
 export default function ReactionPicker({
   currentEmoji,
   onSelect,
-  onClose
+  onClose,
+  className = ""
 }) {
   const [showAll, setShowAll] = useState(false);
 
   return (
-    <div className="absolute bottom-full z-20 mb-1 rounded-xl border border-[#333333] bg-[#1c1c1c] p-2 shadow-2xl">
+    <div
+      className={`absolute bottom-full z-20 mb-1.5 rounded-[16px] border border-sd-border bg-sd-input/95 p-2 shadow-[0_18px_40px_rgba(8,5,14,0.55)] backdrop-blur ${className}`}
+    >
       <div className="flex items-center gap-1">
         {QUICK_REACTIONS.map((emoji) => (
           <button
             key={emoji}
             type="button"
             onClick={() => onSelect(emoji)}
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition-transform hover:scale-125 hover:bg-[#2a2a2a] ${
-              currentEmoji === emoji ? "bg-[#2a2a2a] ring-1 ring-green-500" : ""
+            className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition-all hover:scale-125 hover:bg-sd-bubble-in-hover ${
+              currentEmoji === emoji
+                ? "bg-sd-bubble-in ring-1 ring-sd-primary"
+                : ""
             }`}
           >
             {emoji}
@@ -38,21 +43,28 @@ export default function ReactionPicker({
           type="button"
           onClick={() => setShowAll((current) => !current)}
           title="More reactions"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#2a2a2a] text-sm text-gray-300 hover:bg-[#333333]"
+          aria-expanded={showAll}
+          className={`flex h-9 w-9 items-center justify-center rounded-full text-base transition-colors ${
+            showAll
+              ? "sd-grad-primary text-white"
+              : "bg-sd-bubble-in text-sd-muted hover:bg-sd-icon-hover hover:text-sd-text"
+          }`}
         >
           +
         </button>
       </div>
 
       {showAll && (
-        <div className="mt-2 grid max-w-[240px] grid-cols-8 gap-1 border-t border-[#333333] pt-2">
+        <div className="mt-2 grid max-w-[264px] grid-cols-6 gap-1 border-t border-sd-border pt-2">
           {ALL_REACTIONS.map((emoji) => (
             <button
               key={emoji}
               type="button"
               onClick={() => onSelect(emoji)}
-              className={`flex h-7 w-7 items-center justify-center rounded text-lg hover:bg-[#2a2a2a] ${
-                currentEmoji === emoji ? "bg-[#2a2a2a] ring-1 ring-green-500" : ""
+              className={`flex h-8 w-8 items-center justify-center rounded-[10px] text-lg transition-colors hover:bg-sd-bubble-in-hover ${
+                currentEmoji === emoji
+                  ? "bg-sd-bubble-in ring-1 ring-sd-primary"
+                  : ""
               }`}
             >
               {emoji}

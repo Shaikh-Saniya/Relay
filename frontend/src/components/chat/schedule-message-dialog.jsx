@@ -142,7 +142,7 @@ export default function ScheduleMessageDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -150,12 +150,12 @@ export default function ScheduleMessageDialog({
         aria-modal="true"
         aria-label="Schedule message"
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md rounded-xl border border-[#333333] bg-[#151515] p-5 text-white shadow-2xl"
+        className="sd-grad-panel w-full max-w-md rounded-[20px] border border-sd-raised p-5 text-sd-text shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Schedule Message</h2>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <h2 className="font-display text-xl tracking-[0.03em] text-sd-text">Schedule Message</h2>
+            <p className="mt-0.5 text-xs text-sd-muted">
               {conversationTitle || "Conversation"}
             </p>
           </div>
@@ -165,7 +165,7 @@ export default function ScheduleMessageDialog({
             title="Close"
             onClick={onClose}
             disabled={isSaving}
-            className="text-xl text-gray-400 hover:text-white disabled:opacity-50"
+            className="text-xl text-sd-muted hover:text-sd-text disabled:opacity-50"
           >
             ✕
           </button>
@@ -173,29 +173,29 @@ export default function ScheduleMessageDialog({
 
         {step === "confirm" && confirmedAt ? (
           <div className="space-y-4">
-            <div className="rounded-lg border border-[#2f2f2f] bg-[#1c1c1c] p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <div className="sd-grad-card rounded-[14px] border border-sd-border p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
                 Message
               </p>
-              <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm text-gray-100">
+              <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm text-sd-text">
                 {text.trim()}
               </p>
             </div>
 
-            <div className="rounded-lg border border-green-900/60 bg-green-950/20 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <div className="sd-grad-card rounded-[14px] border border-sd-border p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
                 Scheduled for
               </p>
-              <p className="mt-1 text-sm font-medium text-green-300">
+              <p className="mt-1 text-sm font-medium text-sd-pink">
                 {formatScheduledDate(confirmedAt)}
               </p>
-              <p className="mt-1 text-[11px] text-gray-500">
+              <p className="mt-1 text-[11px] text-sd-muted">
                 Your device time. Delivered by the server at this time.
               </p>
             </div>
 
             {error && (
-              <p className="text-sm text-red-400">{error}</p>
+              <p className="text-sm text-sd-danger">{error}</p>
             )}
 
             <div className="flex justify-end gap-2">
@@ -206,7 +206,7 @@ export default function ScheduleMessageDialog({
                   setError("");
                   setStep("form");
                 }}
-                className="rounded-lg bg-[#252525] px-4 py-2 text-sm text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                className="rounded-[11px] bg-sd-raised px-4 py-2 text-sm text-sd-text hover:bg-sd-raised-hover disabled:opacity-50"
               >
                 Back
               </button>
@@ -215,7 +215,7 @@ export default function ScheduleMessageDialog({
                 type="button"
                 disabled={isSaving}
                 onClick={handleConfirm}
-                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                className="sd-grad-primary rounded-[11px] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(189,74,126,0.28)] hover:brightness-110 disabled:opacity-50"
               >
                 {isSaving
                   ? "Scheduling..."
@@ -228,7 +228,7 @@ export default function ScheduleMessageDialog({
             <div>
               <label
                 htmlFor="schedule-message-text"
-                className="mb-1.5 block text-xs text-gray-400"
+                className="mb-1.5 block text-xs text-sd-muted"
               >
                 Message
               </label>
@@ -242,7 +242,7 @@ export default function ScheduleMessageDialog({
                 rows={3}
                 maxLength={5000}
                 placeholder="Type a message to schedule"
-                className="w-full resize-none rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                className="w-full resize-none rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
               />
             </div>
 
@@ -250,7 +250,7 @@ export default function ScheduleMessageDialog({
               <div>
                 <label
                   htmlFor="schedule-date"
-                  className="mb-1.5 block text-xs text-gray-400"
+                  className="mb-1.5 block text-xs text-sd-muted"
                 >
                   Date
                 </label>
@@ -262,14 +262,14 @@ export default function ScheduleMessageDialog({
                     setDateValue(event.target.value);
                     setError("");
                   }}
-                  className="w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                  className="w-full rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="schedule-time"
-                  className="mb-1.5 block text-xs text-gray-400"
+                  className="mb-1.5 block text-xs text-sd-muted"
                 >
                   Time
                 </label>
@@ -281,25 +281,25 @@ export default function ScheduleMessageDialog({
                     setTimeValue(event.target.value);
                     setError("");
                   }}
-                  className="w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                  className="w-full rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
                 />
               </div>
             </div>
 
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {error && <p className="text-sm text-sd-danger">{error}</p>}
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg bg-[#252525] px-4 py-2 text-sm text-gray-300 hover:bg-[#333333]"
+                className="rounded-[11px] bg-sd-raised px-4 py-2 text-sm text-sd-text hover:bg-sd-raised-hover"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold hover:bg-green-700"
+                className="sd-grad-primary rounded-[11px] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(189,74,126,0.28)] hover:brightness-110"
               >
                 Review &amp; Schedule
               </button>

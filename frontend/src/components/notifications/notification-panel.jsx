@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { notificationService } from "@/features/notifications/notification.service";
 import NotificationBadge from "./notification-badge";
 import NotificationItem from "./notification-item";
+import { Icon } from "@/components/ui/icons";
 
 const PANEL_MAX_WIDTH = 340;
 const VIEWPORT_MARGIN = 8;
@@ -202,9 +203,9 @@ export default function NotificationPanel({
         type="button"
         title="Notifications"
         onClick={handleToggle}
-        className="relative flex h-10 w-10 items-center justify-center rounded-full text-xl text-gray-400 hover:bg-[#252525] hover:text-white"
+        className="relative flex h-10 w-10 items-center justify-center rounded-full text-sd-muted transition-colors hover:bg-sd-icon hover:text-sd-text"
       >
-        🔔
+        <Icon name="bell" size={19} />
         <NotificationBadge count={unreadCount} />
       </button>
 
@@ -213,17 +214,20 @@ export default function NotificationPanel({
           role="dialog"
           aria-label="Notifications"
           style={panelStyle}
-          className="fixed z-50 flex max-h-[70vh] w-[340px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-[#333333] bg-[#151515] shadow-2xl"
+          className="fixed z-50 flex max-h-[70vh] w-[340px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-[18px] border border-sd-border sd-grad-panel shadow-[0_24px_60px_rgba(8,5,14,0.55)]"
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-[#252525] px-4 py-3">
-            <h2 className="text-sm font-semibold">Notifications</h2>
+          <div className="flex shrink-0 items-center justify-between border-b border-sd-border px-4 py-3">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-sd-text">
+              <Icon name="bell" size={15} className="text-sd-pink" />
+              Notifications
+            </h2>
 
             <div className="flex items-center gap-3">
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="text-xs text-green-400 hover:text-green-300"
+                  className="rounded-full bg-sd-chip-active px-2.5 py-1 text-[10px] font-semibold text-sd-pink transition-colors hover:brightness-110"
                 >
                   Mark all read
                 </button>
@@ -232,20 +236,21 @@ export default function NotificationPanel({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="text-gray-400 hover:text-white"
+                aria-label="Close notifications"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-sd-muted transition-colors hover:bg-sd-icon hover:text-sd-text"
               >
-                ✕
+                <Icon name="close" size={15} />
               </button>
             </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {isLoading ? (
-              <p className="p-4 text-sm text-gray-500">Loading...</p>
+              <p className="p-4 text-sm text-sd-muted">Loading...</p>
             ) : error ? (
-              <p className="p-4 text-sm text-red-400">{error}</p>
+              <p className="p-4 text-sm text-sd-danger">{error}</p>
             ) : notifications.length === 0 ? (
-              <p className="p-4 text-sm text-gray-500">
+              <p className="p-4 text-sm text-sd-muted">
                 No notifications yet
               </p>
             ) : (

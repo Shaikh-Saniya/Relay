@@ -59,11 +59,11 @@ const getMediaLabel = (messageType) => {
 };
 
 const STATUS_STYLES = {
-  scheduled: "bg-blue-900/50 text-blue-300",
-  processing: "bg-yellow-900/50 text-yellow-300",
-  sent: "bg-green-900/50 text-green-300",
-  failed: "bg-red-900/50 text-red-300",
-  cancelled: "bg-[#2a2a2a] text-gray-400"
+  scheduled: "bg-sd-violet/30 text-sd-violet-text",
+  processing: "bg-sd-warning/15 text-sd-warning",
+  sent: "bg-sd-raised text-sd-pink",
+  failed: "bg-sd-danger/15 text-sd-danger",
+  cancelled: "bg-sd-bubble-in text-sd-muted"
 };
 
 const sortScheduledMessages = (items) =>
@@ -341,7 +341,7 @@ export default function ScheduledMessagesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -349,19 +349,19 @@ export default function ScheduledMessagesModal({
         aria-modal="true"
         aria-label="Scheduled messages"
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-xl border border-[#333333] bg-[#151515] text-white shadow-2xl"
+        className="sd-grad-panel flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#252525] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold">
+            <h2 className="font-display text-xl tracking-[0.03em] text-sd-text">
               Scheduled Messages
               {items.length > 0 && (
-                <span className="ml-2 rounded-full bg-[#252525] px-2 py-0.5 text-xs text-gray-300">
+                <span className="ml-2 rounded-full bg-sd-icon px-2 py-0.5 text-xs text-sd-muted">
                   {items.length}
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-sd-muted">
               Messages are delivered by the server at the scheduled time.
             </p>
           </div>
@@ -372,7 +372,7 @@ export default function ScheduledMessagesModal({
               title="Refresh scheduled messages"
               disabled={isLoading}
               onClick={handleRefresh}
-              className="rounded-lg bg-[#252525] px-3 py-1.5 text-xs text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+              className="rounded-[10px] bg-sd-raised px-3 py-1.5 text-xs font-medium text-sd-text hover:bg-sd-raised-hover disabled:opacity-50"
             >
               Refresh
             </button>
@@ -381,7 +381,7 @@ export default function ScheduledMessagesModal({
               type="button"
               title="Close"
               onClick={onClose}
-              className="text-xl text-gray-400 hover:text-white"
+              className="text-xl text-sd-muted hover:text-sd-text"
             >
               ✕
             </button>
@@ -390,28 +390,28 @@ export default function ScheduledMessagesModal({
 
         <div className="flex-1 overflow-y-auto p-5">
           {actionError && (
-            <p className="mb-3 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2 text-xs text-red-400">
+            <p className="mb-3 rounded-lg border border-sd-danger/40 bg-sd-danger/10 px-3 py-2 text-xs text-sd-danger">
               {actionError}
             </p>
           )}
 
           {isLoading ? (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-sd-muted">
               Loading scheduled messages...
             </p>
           ) : error ? (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2">
-              <p className="text-sm text-red-400">{error}</p>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-sd-danger/40 bg-sd-danger/10 px-3 py-2">
+              <p className="text-sm text-sd-danger">{error}</p>
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="rounded-md bg-[#2a2a2a] px-2.5 py-1 text-[11px] text-gray-200 hover:bg-[#363636]"
+                className="rounded-[9px] bg-sd-raised px-2.5 py-1 text-[11px] text-sd-text hover:bg-sd-raised-hover"
               >
                 Retry
               </button>
             </div>
           ) : items.length === 0 ? (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-sd-muted">
               No scheduled messages yet. Use the clock button in the
               message composer to schedule a message.
             </p>
@@ -430,19 +430,19 @@ export default function ScheduledMessagesModal({
                 return (
                   <div
                     key={id}
-                    className="rounded-lg border border-[#2c2c2c] bg-[#1b1b1b] p-4"
+                    className="sd-grad-card rounded-[16px] border border-sd-border p-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm text-gray-100">
+                        <p className="break-words text-sm text-sd-text">
                           {getPreview(item)}
                         </p>
 
-                        <p className="mt-1.5 text-xs text-gray-400">
+                        <p className="mt-1.5 text-xs text-sd-muted">
                           {getConversationTitle(item)}
                         </p>
 
-                        <p className="mt-0.5 text-[11px] text-gray-500">
+                        <p className="mt-0.5 text-[11px] text-sd-muted">
                           {formatDateTime(item.scheduledAt)}
                           {item.status === "sent" && item.sentAt
                             ? ` · Sent ${formatDateTime(item.sentAt)}`
@@ -457,7 +457,7 @@ export default function ScheduledMessagesModal({
 
                         {item.lastError &&
                           status !== "sent" && (
-                            <p className="mt-1 break-words text-[11px] text-red-400">
+                            <p className="mt-1 break-words text-[11px] text-sd-danger">
                               {item.lastError}
                             </p>
                           )}
@@ -466,7 +466,7 @@ export default function ScheduledMessagesModal({
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${
                           STATUS_STYLES[status] ||
-                          "bg-[#2a2a2a] text-gray-300"
+                          "bg-sd-bubble-in text-sd-muted"
                         }`}
                       >
                         {status}
@@ -481,7 +481,7 @@ export default function ScheduledMessagesModal({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleStartEdit(item)}
-                              className="rounded-md bg-[#252525] px-3 py-1.5 text-xs text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                              className="rounded-[10px] bg-sd-raised px-3 py-1.5 text-xs font-medium text-sd-text hover:bg-sd-raised-hover disabled:opacity-50"
                             >
                               Edit / Reschedule
                             </button>
@@ -494,7 +494,7 @@ export default function ScheduledMessagesModal({
                               onClick={() =>
                                 handleRetryScheduled(item)
                               }
-                              className="rounded-md bg-green-700 px-3 py-1.5 text-xs text-white hover:bg-green-600 disabled:opacity-50"
+                              className="sd-grad-primary rounded-[10px] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
                             >
                               {isBusy ? "Retrying..." : "Retry"}
                             </button>
@@ -507,7 +507,7 @@ export default function ScheduledMessagesModal({
                               onClick={() =>
                                 handleCancelScheduled(item)
                               }
-                              className="rounded-md bg-[#252525] px-3 py-1.5 text-xs text-red-300 hover:bg-red-950/60 disabled:opacity-50"
+                              className="rounded-[10px] border border-sd-danger/35 bg-sd-danger/10 px-3 py-1.5 text-xs text-[#f7a3b7] hover:bg-sd-danger/20 disabled:opacity-50"
                             >
                               {isBusy ? "Cancelling..." : "Cancel"}
                             </button>
@@ -516,7 +516,7 @@ export default function ScheduledMessagesModal({
                       )}
 
                     {isEditing && (
-                      <div className="mt-3 space-y-3 border-t border-[#2c2c2c] pt-3">
+                      <div className="mt-3 space-y-3 border-t border-sd-border pt-3">
                         <textarea
                           value={editText}
                           onChange={(event) => {
@@ -525,7 +525,7 @@ export default function ScheduledMessagesModal({
                           }}
                           rows={3}
                           maxLength={5000}
-                          className="w-full resize-none rounded-lg border border-[#333333] bg-[#141414] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                          className="w-full resize-none rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors focus:border-sd-primary"
                         />
 
                         <div className="grid grid-cols-2 gap-3">
@@ -536,7 +536,7 @@ export default function ScheduledMessagesModal({
                               setEditDate(event.target.value);
                               setEditError("");
                             }}
-                            className="w-full rounded-lg border border-[#333333] bg-[#141414] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                            className="w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors focus:border-sd-primary"
                           />
 
                           <input
@@ -546,12 +546,12 @@ export default function ScheduledMessagesModal({
                               setEditTime(event.target.value);
                               setEditError("");
                             }}
-                            className="w-full rounded-lg border border-[#333333] bg-[#141414] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+                            className="w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors focus:border-sd-primary"
                           />
                         </div>
 
                         {editError && (
-                          <p className="text-xs text-red-400">
+                          <p className="text-xs text-sd-danger">
                             {editError}
                           </p>
                         )}
@@ -561,7 +561,7 @@ export default function ScheduledMessagesModal({
                             type="button"
                             disabled={isSavingEdit}
                             onClick={handleCancelEdit}
-                            className="rounded-md bg-[#252525] px-3 py-1.5 text-xs text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+                            className="rounded-[10px] bg-sd-raised px-3 py-1.5 text-xs font-medium text-sd-text hover:bg-sd-raised-hover disabled:opacity-50"
                           >
                             Cancel
                           </button>
@@ -570,7 +570,7 @@ export default function ScheduledMessagesModal({
                             type="button"
                             disabled={isSavingEdit}
                             onClick={() => handleSaveEdit(item)}
-                            className="rounded-md bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                            className="sd-grad-primary rounded-[10px] px-3 py-1.5 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-50"
                           >
                             {isSavingEdit
                               ? "Saving..."

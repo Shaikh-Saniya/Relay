@@ -6,7 +6,7 @@ import { Avatar } from "./avatar";
 export const ListRow = ({
   active = false,
   avatar,
-  name,
+  name = "Unknown User",
   preview,
   time,
   unread = 0,
@@ -20,8 +20,8 @@ export const ListRow = ({
   ...props
 }) => {
   const cls = cn(
-    "flex w-full cursor-pointer items-center gap-3 border-b px-5 py-4 text-left transition-colors hover:bg-sd-raised",
-    active && "bg-sd-card",
+    "flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-left transition-all duration-150 hover:bg-sd-thread-hover",
+    active && "sd-grad-thread border-sd-border",
     className
   );
 
@@ -36,20 +36,17 @@ export const ListRow = ({
       }}
       className={cls}
     >
-      <div
-        className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sd-icon text-lg font-semibold"
-      >
-        {avatar ? (
-          <img src={avatar} alt={name} className="h-full w-full object-cover" />
-        ) : (
-          (name.charAt(0) || "U").toUpperCase()
-        )}
-      </div>
+      <Avatar src={avatar} name={name} size={44} />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="flex min-w-0 items-center gap-1 truncate text-sm font-semibold">
+          <h2 className="flex min-w-0 items-center gap-1 truncate text-sm font-semibold text-sd-text">
             <span className="truncate">{name}</span>
+            {pinned && (
+              <span title="Pinned" className="shrink-0 text-xs text-sd-pink">
+                📌
+              </span>
+            )}
             {muted && (
               <span title="Muted" className="shrink-0 text-xs text-sd-muted">
                 🔕
@@ -57,9 +54,7 @@ export const ListRow = ({
             )}
           </h2>
           {time && (
-            <span className="shrink-0 text-xs text-sd-muted">
-              {time}
-            </span>
+            <span className="shrink-0 text-[11px] text-sd-faint">{time}</span>
           )}
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
@@ -69,7 +64,7 @@ export const ListRow = ({
           {unread > 0 && (
             <span
               title={`${unread} unread message${unread === 1 ? "" : "s"}`}
-              className="shrink-0 rounded-full bg-sd-primary px-1.5 py-0.5 text-[10px] font-bold text-white leading-none"
+              className="flex min-w-[20px] shrink-0 items-center justify-center rounded-full sd-grad-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
             >
               {unread > 99 ? "99+" : unread}
             </span>
@@ -81,8 +76,10 @@ export const ListRow = ({
         <button
           aria-label={favorite ? "Remove from favourites" : "Add to favourites"}
           aria-pressed={favorite}
-          className="shrink-0 rounded-full px-1.5 py-1 text-base"
-          style={{ color: favorite ? "#f0a6c6" : "#3a2e52" }}
+          className={cn(
+            "shrink-0 rounded-full px-1.5 py-1 text-base",
+            favorite ? "text-sd-pink" : "text-sd-raised"
+          )}
         >
           {favorite ? "★" : "☆"}
         </button>
@@ -93,7 +90,7 @@ export const ListRow = ({
           type="button"
           title="Conversation options"
           aria-label="Conversation options"
-          className="shrink-0 rounded-full px-2 py-1 text-sd-muted hover:bg-sd-raised-hover hover:text-white"
+          className="shrink-0 rounded-full px-2 py-1 text-sd-muted hover:bg-sd-raised-hover hover:text-sd-text"
           onClick={(e) => {
             e.stopPropagation();
             onMenu();
@@ -102,6 +99,8 @@ export const ListRow = ({
           ⋮
         </button>
       )}
+
+      {children}
     </div>
   );
 };

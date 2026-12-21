@@ -18,7 +18,12 @@ import NotificationPanel from "@/components/notifications/notification-panel";
 import StatusList from "@/components/status/status-list";
 import StatusViewer from "@/components/status/status-viewer";
 import StatusCreator from "@/components/status/status-creator";
+import WallpaperPicker from "@/components/chat/wallpaper-picker";
+import { IconRail } from "@/components/ui/icon-rail";
+import { Icon } from "@/components/ui/icons";
 import { useAuthStore } from "@/stores/auth.store";
+import { useWallpaperStore } from "@/stores/wallpaper.store";
+import { useWallpaperStyle } from "@/lib/use-wallpaper-style";
 import { chatService } from "@/features/chat/chat.service";
 import { searchUserByEmail } from "@/features/users/user.service";
 import { statusService } from "@/features/status/status.service";
@@ -99,6 +104,18 @@ export default function ChatPage() {
   const isLoading = useAuthStore((state) => state.isLoading);
   const loadCurrentUser = useAuthStore((state) => state.loadCurrentUser);
   const logout = useAuthStore((state) => state.logout);
+
+  const hydrateWallpapers = useWallpaperStore((state) => state.hydrate);
+  const defaultWallpaper = useWallpaperStore((state) => state.defaultWallpaper);
+  const conversationWallpapers = useWallpaperStore(
+    (state) => state.conversationWallpapers
+  );
+  const setConversationWallpaper = useWallpaperStore(
+    (state) => state.setConversationWallpaper
+  );
+  const resetConversationWallpaper = useWallpaperStore(
+    (state) => state.resetConversationWallpaper
+  );
 
   const currentUserId = getId(user);
 
@@ -189,6 +206,9 @@ export default function ChatPage() {
   const [openConversationMenuId, setOpenConversationMenuId] = useState(null);
   const [preferenceLoadingId, setPreferenceLoadingId] = useState(null);
 
+  // Wallpaper picker (per-conversation)
+  const [wallpaperTarget, setWallpaperTarget] = useState(null);
+
   // Scheduled messages / broadcast state
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
   const [showScheduledMessages, setShowScheduledMessages] =
@@ -232,6 +252,17 @@ export default function ChatPage() {
     : null;
 
   const isGroup = isGroupConversation(selectedConversation);
+
+  const activeConversationTitle = selectedConversation
+    ? isGroup
+      ? selectedConversation.groupName || "Unnamed Group"
+      : activeParticipant?.name || "Conversation"
+    : "";
+
+  const activeWallpaper = selectedConversationId
+    ? conversationWallpapers[selectedConversationId] || defaultWallpaper
+    : defaultWallpaper;
+  const activeWallpaperBackground = useWallpaperStyle(activeWallpaper);
 
   const isTyping =
     typingState.isTyping &&
@@ -511,6 +542,10 @@ export default function ChatPage() {
   useEffect(() => {
     loadCurrentUser();
   }, [loadCurrentUser]);
+
+  useEffect(() => {
+    hydrateWallpapers();
+  }, [hydrateWallpapers]);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -2629,21 +2664,23 @@ export default function ChatPage() {
             handleSelectConversation(conversation);
           }
         }}
-        className={`relative flex w-full cursor-pointer items-center gap-3 border-b border-[#2c2440] px-5 py-4 text-left transition-colors hover:bg-[#221b31] ${
+        className={`relative mx-2 mb-1 flex w-[calc(100%-16px)] cursor-pointer items-center gap-3 rounded-[16px] border px-3.5 py-3 text-left transition-all ${
           getId(selectedConversation) === conversationId
-            ? "bg-sd-card"
-            : ""
+            ? "sd-grad-thread border-sd-border"
+            : "border-transparent hover:bg-sd-thread-hover"
         }`}
       >
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sd-icon text-lg font-semibold">
+        <div className="sd-grad-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-base font-semibold text-white">
           {avatar ? (
             <img
               src={avatar}
               alt={title}
               className="h-full w-full object-cover"
             />
+          ) : group ? (
+            <Icon name="groups" size={22} className="text-white" />
           ) : (
-            group ? "👥" : title.charAt(0).toUpperCase()
+            title.charAt(0).toUpperCase()
           )}
         </div>
 
@@ -2681,7 +2718,7 @@ export default function ChatPage() {
                 title={`${conversation.unreadCount} unread message${
                   conversation.unreadCount === 1 ? "" : "s"
                 }`}
-                className="shrink-0 rounded-full bg-sd-primary px-1.5 py-0.5 text-[10px] font-bold text-white leading-none"
+                className="sd-grad-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-[0_4px_10px_rgba(189,74,126,0.35)]"
               >
                 {conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}
               </span>
@@ -2710,7 +2747,7 @@ export default function ChatPage() {
           className={`shrink-0 rounded-full px-1.5 py-1 text-base disabled:opacity-50 ${
             conversation.isFavourite
               ? "text-sd-pink hover:text-sd-pink"
-              : "text-[#3a2e52] hover:text-sd-pink"
+              : "text-sd-raised hover:text-sd-pink"
           }`}
         >
           {conversation.isFavourite ? "★" : "☆"}
@@ -2725,7 +2762,7 @@ export default function ChatPage() {
               current === conversationId ? null : conversationId
             );
           }}
-          className="shrink-0 rounded-full px-2 py-1 text-sd-muted hover:bg-[#221b31] hover:text-sd-text"
+          className="shrink-0 rounded-full px-2 py-1 text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
         >
           ⋮
         </button>
@@ -2733,8 +2770,25 @@ export default function ChatPage() {
         {isMenuOpen && (
           <div
             onClick={(event) => event.stopPropagation()}
-            className="absolute right-4 top-14 z-30 w-44 rounded-lg border border-[#30274a] bg-sd-panel py-1 shadow-2xl"
+            className="sd-grad-panel absolute right-4 top-14 z-30 w-44 rounded-[14px] border border-sd-border py-1.5 shadow-[0_18px_40px_rgba(8,5,14,0.5)]"
           >
+            <button
+              type="button"
+              onClick={() => {
+                setOpenConversationMenuId(null);
+                setWallpaperTarget({
+                  conversationId,
+                  title
+                });
+              }}
+              className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover"
+            >
+              <Icon name="palette" size={14} className="text-sd-pink" />
+              Wallpaper
+            </button>
+
+            <div className="my-1 border-t border-sd-border" />
+
             {conversation.isArchived ? (
               <button
                 type="button"
@@ -2742,7 +2796,7 @@ export default function ChatPage() {
                 onClick={() =>
                   handleArchiveConversation(conversation, false)
                 }
-                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
               >
                 Unarchive
               </button>
@@ -2753,7 +2807,7 @@ export default function ChatPage() {
                 onClick={() =>
                   handleArchiveConversation(conversation, true)
                 }
-                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
               >
                 Archive
               </button>
@@ -2764,7 +2818,7 @@ export default function ChatPage() {
                 type="button"
                 disabled={isPreferenceLoading}
                 onClick={() => handleUnmuteConversation(conversation)}
-                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
               >
                 Unmute
               </button>
@@ -2776,7 +2830,7 @@ export default function ChatPage() {
                   onClick={() =>
                     handleMuteConversation(conversation, 60)
                   }
-                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
                 >
                   Mute for 1 hour
                 </button>
@@ -2787,7 +2841,7 @@ export default function ChatPage() {
                   onClick={() =>
                     handleMuteConversation(conversation, 480)
                   }
-                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
                 >
                   Mute for 8 hours
                 </button>
@@ -2798,7 +2852,7 @@ export default function ChatPage() {
                   onClick={() =>
                     handleMuteConversation(conversation)
                   }
-                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-[#221b31] disabled:opacity-50"
+                  className="block w-full px-4 py-2 text-left text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
                 >
                   Mute indefinitely
                 </button>
@@ -2812,8 +2866,9 @@ export default function ChatPage() {
 
   if (isLoading || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#0b0b0b] text-white">
-        Checking your session...
+      <main className="sd-page-bg flex min-h-screen flex-col items-center justify-center gap-3 text-sd-text">
+        <div className="sd-grad-avatar h-11 w-11 animate-pulse rounded-full" />
+        <p className="text-sm text-sd-muted">Checking your session…</p>
       </main>
     );
   }
@@ -2824,102 +2879,66 @@ export default function ChatPage() {
 
   return (
     <main className="relative flex h-screen overflow-hidden bg-sd-bg text-sd-text">
-      {/* LEFT NAVIGATION - SUNDOWN icon rail (64px) */}
-      <aside className="hidden shrink-0 flex-col items-center justify-between border-r border-sd-border bg-sd-rail py-5 gap-2 md:flex">
-        <div className="flex flex-col items-center gap-4">
-          <button
-            title="Chats"
-            onClick={() => setActiveConversationFilter("all")}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-sd-raised text-sd-pink"
-          >
-            ☰
-          </button>
-          <button
-            title="Calls"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text"
-          >
-            ☎
-          </button>
-          <button
-            title="Status"
-            onClick={openStatuses}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text"
-          >
-            ◉
-          </button>
-          <button
-            title="Groups"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text"
-          >
-            👥
-          </button>
-          <button
-            title="Contacts"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text"
-          >
-            📇
-          </button>
-        </div>
-
-        <button
-          onClick={() => router.push("/profile")}
-          title="Profile"
-          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-sd-raised text-lg font-semibold hover:border-sd-violet"
-        >
-          {user.avatar?.url ? (
-            <img
-              src={user.avatar.url}
-              alt="Profile"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            user.name?.charAt(0).toUpperCase()
-          )}
-        </button>
-      </aside>
+      {/* LEFT NAVIGATION - shared SUNDOWN icon rail (64px) */}
+      <IconRail
+        active="chats"
+        user={user}
+        onItem={(key) => {
+          if (key === "status") {
+            openStatuses();
+            return false;
+          }
+          if (key === "chats") {
+            setActiveConversationFilter("all");
+          }
+          return undefined;
+        }}
+      />
 
       <section className="flex min-w-0 flex-1">
         {/* CONVERSATION SIDEBAR */}
         <aside
           className={`${
             selectedConversation ? "hidden md:flex" : "flex"
-          } w-full min-w-0 shrink-0 flex-col border-r border-sd-border bg-sd-rail md:w-[360px] md:min-w-[280px] md:max-w-[420px]`}
+          } w-full min-w-0 shrink-0 flex-col border-r border-sd-border sd-grad-panel md:w-[360px] md:min-w-[280px] md:max-w-[420px]`}
         >
-          <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-[#30274a] px-5 bg-sd-rail">
+          <header className="sd-grad-header flex h-[70px] shrink-0 items-center justify-between gap-2 border-b border-sd-border px-5">
             {showNewContact ? (
               <div className="flex items-center gap-3">
                 <button
                   onClick={handleBackToChats}
-                  className="text-2xl text-sd-muted hover:text-white"
+                  title="Back to chats"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                 >
-                  ←
+                  <Icon name="arrowLeft" size={17} />
                 </button>
-                <h1 className="text-xl font-semibold">New Contact</h1>
+                <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">New Contact</h1>
               </div>
             ) : showCreateGroup ? (
               <div className="flex items-center gap-3">
                 <button
                   onClick={closeCreateGroup}
-                  className="text-2xl text-sd-muted hover:text-white"
+                  title="Back to chats"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                 >
-                  ←
+                  <Icon name="arrowLeft" size={17} />
                 </button>
-                <h1 className="text-xl font-semibold">Create Group</h1>
+                <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">Create Group</h1>
               </div>
             ) : showMessageSearch ? (
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setShowMessageSearch(false)}
                   title="Back to chats"
-                  className="text-2xl text-sd-muted hover:text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                 >
-                  ←
+                  <Icon name="arrowLeft" size={17} />
                 </button>
-                <h1 className="text-xl font-semibold">Search</h1>
+                <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">Search</h1>
               </div>
             ) : (
               <>
-                <h1 className="text-xl font-semibold">Chats</h1>
+                <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">Chats</h1>
 
                 <div className="flex items-center gap-1">
                   <NotificationPanel
@@ -2932,32 +2951,36 @@ export default function ChatPage() {
                   <button
                     onClick={() => setShowMessageSearch(true)}
                     title="Search messages"
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-sd-muted hover:bg-[#252525] hover:text-white"
+                    aria-label="Search messages"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-sd-muted transition-colors hover:bg-sd-icon hover:text-sd-text"
                   >
-                    🔍
+                    <Icon name="search" size={19} />
                   </button>
 
                   <button
                     onClick={openCreateGroup}
                     title="Create Group"
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl text-sd-muted hover:bg-[#252525] hover:text-white"
+                    aria-label="Create group"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-sd-muted transition-colors hover:bg-sd-icon hover:text-sd-text"
                   >
-                    👥
+                    <Icon name="groups" size={19} />
                   </button>
 
                   <button
                     onClick={handleNewContact}
                     title="New Chat"
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-2xl text-sd-muted hover:bg-[#252525] hover:text-white"
+                    aria-label="New chat"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-sd-muted transition-colors hover:bg-sd-icon hover:text-sd-text"
                   >
-                    ✎
+                    <Icon name="edit" size={18} />
                   </button>
 
                   <button
                     onClick={handleLogout}
                     title="Logout"
-                    className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-sd-muted hover:bg-red-600 hover:text-white"
+                    className="flex items-center gap-1.5 rounded-[10px] border border-sd-danger/30 bg-sd-danger/10 px-3 py-2 text-xs font-medium text-[#f7a3b7] transition-colors hover:bg-sd-danger/20"
                   >
+                    <Icon name="logout" size={14} />
                     Logout
                   </button>
                 </div>
@@ -2966,24 +2989,26 @@ export default function ChatPage() {
           </header>
 
           {!showNewContact && !showCreateGroup && !showMessageSearch && (
-            <div className="shrink-0 border-b border-[#252525] p-3">
+            <div className="shrink-0 border-b border-sd-border p-3">
               <div className="mb-2 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setShowScheduledMessages(true)}
                   title="View scheduled messages"
-                  className="flex-1 rounded-lg bg-[#252525] px-2 py-2 text-[11px] font-medium text-sd-muted hover:bg-[#333333]"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                 >
-                  ⏰ Scheduled
+                  <Icon name="calendar" size={14} />
+                  Scheduled
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setShowBroadcastModal(true)}
                   title="Send a broadcast message"
-                  className="flex-1 rounded-lg bg-[#252525] px-2 py-2 text-[11px] font-medium text-sd-muted hover:bg-[#333333]"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                 >
-                  📣 Broadcast
+                  <Icon name="megaphone" size={14} />
+                  Broadcast
                 </button>
               </div>
 
@@ -2995,7 +3020,7 @@ export default function ChatPage() {
                 }
                 placeholder="Search conversations"
                 aria-label="Search conversations"
-                className="mb-2 w-full rounded-lg border border-[#30274a] bg-[#1c1c1c] px-3 py-2 text-xs text-white outline-none focus:border-green-500"
+                className="mb-2.5 w-full rounded-[13px] border border-transparent bg-sd-icon px-3.5 py-2.5 text-xs text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary focus:bg-sd-input"
               />
 
               <div className="flex flex-wrap gap-1.5">
@@ -3010,8 +3035,8 @@ export default function ChatPage() {
                       onClick={() => setActiveConversationFilter(filter.id)}
                       className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
                         isActive
-                          ? "bg-green-600 text-white"
-                          : "bg-[#252525] text-sd-muted hover:bg-[#333333]"
+                          ? "sd-grad-primary text-white"
+                          : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
                       }`}
                     >
                       {filter.label}
@@ -3044,24 +3069,24 @@ export default function ChatPage() {
                   }}
                   placeholder="Enter email address"
                   required
-                  className="w-full rounded-lg border border-[#30274a] bg-[#1c1c1c] px-4 py-3 text-sm outline-none focus:border-green-500"
+                  className="w-full rounded-lg border border-sd-border bg-sd-input px-4 py-3 text-sm outline-none focus:border-sd-primary"
                 />
 
                 <button
                   type="submit"
                   disabled={isSearching}
-                  className="mt-4 w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                  className="mt-4 w-full rounded-lg sd-grad-primary px-4 py-3 text-sm font-semibold hover:brightness-110 disabled:opacity-50"
                 >
                   {isSearching ? "Searching..." : "Search"}
                 </button>
               </form>
 
               {searchError && (
-                <p className="mt-4 text-sm text-red-400">{searchError}</p>
+                <p className="mt-4 text-sm text-sd-danger">{searchError}</p>
               )}
 
               {searchResult && (
-                <div className="mt-6 rounded-xl border border-[#303030] bg-sd-card p-4">
+                <div className="mt-6 rounded-xl border border-sd-border bg-sd-card p-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-sd-icon text-lg font-semibold">
                       {searchResult.avatar?.url ? (
@@ -3088,7 +3113,7 @@ export default function ChatPage() {
                   <button
                     onClick={handleSelectUser}
                     disabled={isCreating}
-                    className="mt-4 w-full rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                    className="mt-4 w-full rounded-lg sd-grad-primary px-4 py-2 text-sm font-semibold hover:brightness-110 disabled:opacity-50"
                   >
                     {isCreating ? "Starting chat..." : "Start Chat"}
                   </button>
@@ -3112,7 +3137,7 @@ export default function ChatPage() {
                     placeholder="Enter group name"
                     maxLength={100}
                     required
-                    className="w-full rounded-lg border border-[#30274a] bg-[#1c1c1c] px-4 py-3 text-sm outline-none focus:border-green-500"
+                    className="w-full rounded-lg border border-sd-border bg-sd-input px-4 py-3 text-sm outline-none focus:border-sd-primary"
                   />
                 </div>
 
@@ -3131,7 +3156,7 @@ export default function ChatPage() {
                         setGroupError("");
                       }}
                       placeholder="Member email"
-                      className="min-w-0 flex-1 rounded-lg border border-[#30274a] bg-[#1c1c1c] px-3 py-3 text-sm outline-none focus:border-green-500"
+                      className="min-w-0 flex-1 rounded-lg border border-sd-border bg-sd-input px-3 py-3 text-sm outline-none focus:border-sd-primary"
                     />
 
                     <button
@@ -3142,7 +3167,7 @@ export default function ChatPage() {
                         })
                       }
                       disabled={isSearching}
-                      className="rounded-lg bg-sd-icon px-4 text-sm hover:bg-[#404040] disabled:opacity-50"
+                      className="rounded-lg bg-sd-icon px-4 text-sm hover:bg-sd-raised-hover disabled:opacity-50"
                     >
                       Search
                     </button>
@@ -3150,7 +3175,7 @@ export default function ChatPage() {
                 </div>
 
                 {groupSearchResult && (
-                  <div className="flex items-center justify-between rounded-lg border border-[#30274a] bg-[#1b1b1b] p-3">
+                  <div className="flex items-center justify-between rounded-lg border border-sd-border bg-sd-card p-3">
                     <div>
                       <p className="text-sm font-semibold">
                         {groupSearchResult.name}
@@ -3163,7 +3188,7 @@ export default function ChatPage() {
                     <button
                       type="button"
                       onClick={addSelectedGroupMember}
-                      className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold hover:bg-green-700"
+                      className="rounded-lg sd-grad-primary px-3 py-2 text-xs font-semibold hover:brightness-110"
                     >
                       Add
                     </button>
@@ -3171,7 +3196,7 @@ export default function ChatPage() {
                 )}
 
                 {groupError && (
-                  <p className="text-sm text-red-400">{groupError}</p>
+                  <p className="text-sm text-sd-danger">{groupError}</p>
                 )}
 
                 <div>
@@ -3188,7 +3213,7 @@ export default function ChatPage() {
                       {groupMembers.map((member) => (
                         <div
                           key={getId(member)}
-                          className="flex items-center justify-between rounded-lg bg-[#1c1c1c] p-3"
+                          className="flex items-center justify-between rounded-lg bg-sd-input p-3"
                         >
                           <div>
                             <p className="text-sm">{member.name}</p>
@@ -3202,7 +3227,7 @@ export default function ChatPage() {
                             onClick={() =>
                               removeSelectedGroupMember(getId(member))
                             }
-                            className="text-sm text-red-400 hover:text-red-300"
+                            className="text-sm text-sd-danger hover:text-sd-danger"
                           >
                             Remove
                           </button>
@@ -3215,7 +3240,7 @@ export default function ChatPage() {
                 <button
                   type="submit"
                   disabled={isCreatingGroup || groupMembers.length === 0}
-                  className="w-full rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                  className="w-full rounded-lg sd-grad-primary px-4 py-3 text-sm font-semibold hover:brightness-110 disabled:opacity-50"
                 >
                   {isCreatingGroup ? "Creating group..." : "Create Group"}
                 </button>
@@ -3244,7 +3269,7 @@ export default function ChatPage() {
                   Loading conversations...
                 </p>
               ) : conversationError ? (
-                <p className="p-5 text-sm text-red-400">
+                <p className="p-5 text-sm text-sd-danger">
                   {conversationError}
                 </p>
               ) : conversations.length === 0 ? (
@@ -3265,13 +3290,13 @@ export default function ChatPage() {
                   )}
 
                   {archivedConversations.length > 0 && (
-                    <div className="border-b border-[#252525]">
+                    <div className="border-b border-sd-border">
                       <button
                         type="button"
                         onClick={() =>
                           setShowArchived((current) => !current)
                         }
-                        className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold uppercase tracking-wide text-sd-muted hover:bg-[#1c1c1c]"
+                        className="flex w-full items-center justify-between px-5 py-3 text-xs font-semibold uppercase tracking-wide text-sd-muted hover:bg-sd-input"
                       >
                         <span>
                           Archived ({archivedConversations.length})
@@ -3296,20 +3321,22 @@ export default function ChatPage() {
         <section
           className={`${
             selectedConversation ? "flex" : "hidden md:flex"
-          } min-w-0 flex-1 flex-col bg-[#0b0b0b]`}
+          } min-w-0 flex-1 flex-col bg-sd-bg`}
         >
           {selectedConversation ? (
             <>
               {/* CHAT HEADER */}
-              <header className="flex h-[70px] shrink-0 items-center gap-3 border-b border-[#252525] bg-[#111111] px-5">
+              <header className="sd-grad-header flex h-[70px] shrink-0 items-center gap-3 border-b border-sd-border px-5">
                 <button
                   onClick={() => handleSelectConversation(null)}
-                  className="text-2xl text-sd-muted md:hidden"
+                  title="Back to chats"
+                  aria-label="Back to chats"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text md:hidden"
                 >
-                  ←
+                  <Icon name="arrowLeft" size={17} />
                 </button>
 
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sd-icon">
+                <div className="sd-grad-avatar flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white">
                   {isGroup ? (
                     selectedConversation.groupImage ? (
                       <img
@@ -3318,7 +3345,7 @@ export default function ChatPage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span>👥</span>
+                      <Icon name="groups" size={19} />
                     )
                   ) : activeParticipant?.avatar?.url ? (
                     <img
@@ -3332,7 +3359,7 @@ export default function ChatPage() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate font-semibold">
+                  <h2 className="truncate text-sm font-semibold text-sd-text">
                     {isGroup
                       ? selectedConversation.groupName || "Unnamed Group"
                       : activeParticipant?.name || "Unknown User"}
@@ -3354,8 +3381,8 @@ export default function ChatPage() {
                     title="Connection status"
                     className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
                       connectionState === "reconnecting"
-                        ? "bg-yellow-900/60 text-yellow-300"
-                        : "bg-red-900/60 text-red-300"
+                        ? "bg-sd-warning/15 text-sd-warning"
+                        : "bg-sd-danger/15 text-sd-danger"
                     }`}
                   >
                     {connectionState === "reconnecting"
@@ -3366,18 +3393,33 @@ export default function ChatPage() {
 
                 <button
                   type="button"
+                  title="Chat wallpaper"
+                  aria-label="Chat wallpaper"
+                  onClick={() =>
+                    setWallpaperTarget({
+                      conversationId: selectedConversationId,
+                      title: activeConversationTitle
+                    })
+                  }
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+                >
+                  <Icon name="palette" size={17} />
+                </button>
+
+                <button
+                  type="button"
                   title="Pinned messages"
                   aria-expanded={showPinnedMessages}
                   onClick={() =>
                     setShowPinnedMessages((current) => !current)
                   }
-                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs ${
+                  className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
                     showPinnedMessages
-                      ? "bg-green-600 text-white hover:bg-green-700"
-                      : "bg-[#252525] text-sd-muted hover:bg-[#333333]"
+                      ? "sd-grad-primary text-white shadow-[0_6px_16px_rgba(189,74,126,0.28)] hover:brightness-110"
+                      : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover hover:text-sd-text"
                   }`}
                 >
-                  <span>📌</span>
+                  <Icon name="pin" size={14} />
                   <span className="hidden sm:inline">Pinned</span>
                   {pinnedMessages.length > 0 && (
                     <span
@@ -3387,7 +3429,7 @@ export default function ChatPage() {
                       className={`min-w-[18px] rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                         showPinnedMessages
                           ? "bg-white/20 text-white"
-                          : "bg-green-600 text-white"
+                          : "sd-grad-primary text-white"
                       }`}
                     >
                       {pinnedMessages.length > 99
@@ -3400,7 +3442,7 @@ export default function ChatPage() {
                 {isGroup && (
                   <button
                     onClick={openGroupDetails}
-                    className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-sd-muted hover:bg-[#333333]"
+                    className="h-9 shrink-0 rounded-full bg-sd-icon px-3.5 text-xs font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                   >
                     Group Info
                   </button>
@@ -3409,19 +3451,21 @@ export default function ChatPage() {
 
               {/* PINNED MESSAGES PANEL */}
               {showPinnedMessages && (
-                <div className="max-h-72 shrink-0 overflow-y-auto border-b border-[#252525] bg-[#141414] px-5 py-3">
+                <div className="sd-grad-panel max-h-72 shrink-0 overflow-y-auto border-b border-sd-border px-5 py-3">
                   <div className="mb-2 flex items-center justify-between gap-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-sd-muted">
+                    <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-sd-muted">
+                      <Icon name="pin" size={13} className="text-sd-pink" />
                       Pinned messages
                     </h3>
 
                     <button
                       type="button"
                       title="Close pinned messages"
+                      aria-label="Close pinned messages"
                       onClick={() => setShowPinnedMessages(false)}
-                      className="text-sm text-sd-muted hover:text-white"
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                     >
-                      ✕
+                      <Icon name="close" size={14} />
                     </button>
                   </div>
 
@@ -3430,8 +3474,8 @@ export default function ChatPage() {
                       Loading pinned messages...
                     </p>
                   ) : pinnedMessagesError ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2">
-                      <p className="text-xs text-red-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sd-danger/40 bg-sd-danger/10 px-3 py-2">
+                      <p className="text-xs text-sd-danger">
                         {pinnedMessagesError}
                       </p>
 
@@ -3440,7 +3484,7 @@ export default function ChatPage() {
                         onClick={() =>
                           loadPinnedMessages(selectedConversationId)
                         }
-                        className="rounded-md bg-[#2a2a2a] px-2.5 py-1 text-[11px] text-gray-200 hover:bg-[#363636]"
+                        className="rounded-md bg-sd-bubble-in px-2.5 py-1 text-[11px] text-sd-text hover:bg-sd-raised-hover"
                       >
                         Retry
                       </button>
@@ -3494,13 +3538,13 @@ export default function ChatPage() {
                             onClick={() =>
                               jumpToPinnedMessage(pinnedMessage)
                             }
-                            className="flex w-full items-start gap-3 rounded-lg border border-[#2a2a2a] bg-[#1b1b1b] p-3 text-left transition-colors hover:border-green-700 hover:bg-[#202020]"
+                            className="sd-grad-card flex w-full items-start gap-3 rounded-[14px] border border-sd-border p-3 text-left transition-colors hover:border-sd-primary"
                           >
                             {hasVisualAttachment && (
                               <span
                                 role="img"
                                 aria-label={pinnedMediaLabel}
-                                className="h-10 w-10 shrink-0 rounded-md border border-white/10 bg-[#2a2a2a] bg-cover bg-center"
+                                className="h-10 w-10 shrink-0 rounded-md border border-white/10 bg-sd-bubble-in bg-cover bg-center"
                                 style={{
                                   backgroundImage: `url("${pinnedAttachment.url.replace(/"/g, "%22")}")`
                                 }}
@@ -3508,7 +3552,7 @@ export default function ChatPage() {
                             )}
 
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs text-gray-100">
+                              <span className="block truncate text-xs text-sd-text">
                                 {pinnedText ||
                                   (pinnedMediaLabel
                                     ? `${
@@ -3532,7 +3576,7 @@ export default function ChatPage() {
                               </span>
                             </span>
 
-                            <span className="shrink-0 text-xs text-green-400">
+                            <span className="shrink-0 text-xs text-sd-pink">
                               Jump →
                             </span>
                           </button>
@@ -3545,18 +3589,19 @@ export default function ChatPage() {
 
               {/* GROUP DETAILS PANEL */}
               {showGroupDetails && isGroup && (
-                <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-                  <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[#30274a] bg-[#151515] p-5 shadow-2xl">
-                    <div className="mb-5 flex items-center justify-between">
-                      <h2 className="text-lg font-semibold">
+                <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]">
+                  <div className="sd-grad-panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-sd-raised p-5 shadow-2xl sm:p-6">
+                    <div className="mb-5 flex items-center justify-between gap-3">
+                      <h2 className="font-display text-2xl tracking-[0.03em] text-sd-text">
                         Group Information
                       </h2>
 
                       <button
                         onClick={closeGroupDetails}
-                        className="text-xl text-sd-muted hover:text-white"
+                        aria-label="Close group details"
+                        className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                       >
-                        ✕
+                        <Icon name="close" size={16} />
                       </button>
                     </div>
 
@@ -3567,7 +3612,7 @@ export default function ChatPage() {
                     ) : (
                       <>
                         <div className="mb-5 text-center">
-                          <div className="mx-auto mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-sd-icon text-3xl">
+                          <div className="sd-grad-avatar mx-auto mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full text-3xl text-white shadow-[0_12px_30px_rgba(189,74,126,0.32)]">
                             {groupImagePreview || groupDetails?.groupImage ? (
                               <img
                                 src={
@@ -3578,11 +3623,11 @@ export default function ChatPage() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              "👥"
+                              <Icon name="groups" size={32} />
                             )}
                           </div>
 
-                          <h3 className="text-lg font-semibold">
+                          <h3 className="truncate font-display text-2xl tracking-[0.03em] text-sd-text">
                             {groupDetails?.groupName ||
                               selectedConversation.groupName}
                           </h3>
@@ -3603,7 +3648,7 @@ export default function ChatPage() {
                                     groupActionLoading ||
                                     isUploadingGroupImage
                                   }
-                                  className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                  className="rounded-lg bg-sd-raised px-4 py-2 text-xs hover:bg-sd-raised-hover disabled:opacity-50"
                                 >
                                   Edit Group Name
                                 </button>
@@ -3617,7 +3662,7 @@ export default function ChatPage() {
                                     groupActionLoading ||
                                     isUploadingGroupImage
                                   }
-                                  className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                  className="rounded-lg bg-sd-raised px-4 py-2 text-xs hover:bg-sd-raised-hover disabled:opacity-50"
                                 >
                                   Change Group Icon
                                 </button>
@@ -3645,7 +3690,7 @@ export default function ChatPage() {
                                         isUploadingGroupImage ||
                                         groupActionLoading
                                       }
-                                      className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold hover:bg-green-700 disabled:opacity-50"
+                                      className="rounded-lg sd-grad-primary px-4 py-2 text-xs font-semibold hover:brightness-110 disabled:opacity-50"
                                     >
                                       {isUploadingGroupImage
                                         ? "Uploading..."
@@ -3656,7 +3701,7 @@ export default function ChatPage() {
                                       type="button"
                                       onClick={clearGroupImageSelection}
                                       disabled={isUploadingGroupImage}
-                                      className="rounded-lg bg-[#292929] px-4 py-2 text-xs hover:bg-[#393939] disabled:opacity-50"
+                                      className="rounded-lg bg-sd-raised px-4 py-2 text-xs hover:bg-sd-raised-hover disabled:opacity-50"
                                     >
                                       Cancel
                                     </button>
@@ -3668,14 +3713,14 @@ export default function ChatPage() {
                         </div>
 
                         {groupDetailsError && (
-                          <p className="mb-3 text-sm text-red-400">
+                          <p className="mb-3 text-sm text-sd-danger">
                             {groupDetailsError}
                           </p>
                         )}
 
                         {/* ADD MEMBERS */}
                         {isGroupAdmin && (
-                          <div className="mb-5 border-t border-[#303030] pt-4">
+                          <div className="mb-5 border-t border-sd-border pt-4">
                             <h3 className="mb-3 text-sm font-semibold">
                               Add Members
                             </h3>
@@ -3693,20 +3738,20 @@ export default function ChatPage() {
                                   setGroupMemberError("");
                                 }}
                                 placeholder="Member email"
-                                className="min-w-0 flex-1 rounded-lg border border-[#30274a] bg-[#202020] px-3 py-2 text-sm outline-none focus:border-green-500"
+                                className="min-w-0 flex-1 rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-sm outline-none focus:border-sd-primary"
                               />
 
                               <button
                                 type="submit"
                                 disabled={isSearching}
-                                className="rounded-lg bg-sd-icon px-3 text-xs hover:bg-[#404040]"
+                                className="rounded-lg bg-sd-icon px-3 text-xs hover:bg-sd-raised-hover"
                               >
                                 Search
                               </button>
                             </form>
 
                             {groupMemberSearchResult && (
-                              <div className="mt-3 flex items-center justify-between rounded-lg bg-[#202020] p-3">
+                              <div className="mt-3 flex items-center justify-between rounded-lg bg-sd-input p-3">
                                 <div>
                                   <p className="text-sm">
                                     {groupMemberSearchResult.name}
@@ -3719,7 +3764,7 @@ export default function ChatPage() {
                                 <button
                                   onClick={handleAddGroupMember}
                                   disabled={groupActionLoading}
-                                  className="rounded-lg bg-green-600 px-3 py-2 text-xs hover:bg-green-700 disabled:opacity-50"
+                                  className="rounded-lg sd-grad-primary px-3 py-2 text-xs hover:brightness-110 disabled:opacity-50"
                                 >
                                   Add
                                 </button>
@@ -3727,7 +3772,7 @@ export default function ChatPage() {
                             )}
 
                             {groupMemberError && (
-                              <p className="mt-2 text-xs text-red-400">
+                              <p className="mt-2 text-xs text-sd-danger">
                                 {groupMemberError}
                               </p>
                             )}
@@ -3735,7 +3780,7 @@ export default function ChatPage() {
                         )}
 
                         {/* MEMBERS */}
-                        <div className="border-t border-[#303030] pt-4">
+                        <div className="border-t border-sd-border pt-4">
                           <h3 className="mb-3 text-sm font-semibold">
                             Participants
                           </h3>
@@ -3787,7 +3832,7 @@ export default function ChatPage() {
                                           handleToggleAdmin(member)
                                         }
                                         disabled={groupActionLoading}
-                                        className="text-[11px] text-blue-400 hover:text-blue-300 disabled:opacity-50"
+                                        className="text-[11px] text-sd-violet-text hover:text-sd-violet-text disabled:opacity-50"
                                       >
                                         {memberIsAdmin
                                           ? "Remove Admin"
@@ -3799,7 +3844,7 @@ export default function ChatPage() {
                                           handleRemoveGroupMember(member)
                                         }
                                         disabled={groupActionLoading}
-                                        className="text-[11px] text-red-400 hover:text-red-300 disabled:opacity-50"
+                                        className="text-[11px] text-sd-danger hover:text-sd-danger disabled:opacity-50"
                                       >
                                         Remove
                                       </button>
@@ -3814,7 +3859,7 @@ export default function ChatPage() {
                         <button
                           onClick={handleLeaveGroup}
                           disabled={groupActionLoading}
-                          className="mt-6 w-full rounded-lg border border-red-800 bg-red-950/40 px-4 py-3 text-sm font-semibold text-red-400 hover:bg-red-900/40 disabled:opacity-50"
+                          className="mt-6 w-full rounded-lg border border-sd-danger/50 bg-sd-danger/10 px-4 py-3 text-sm font-semibold text-sd-danger hover:bg-sd-danger/15 disabled:opacity-50"
                         >
                           {groupActionLoading ? "Please wait..." : "Leave Group"}
                         </button>
@@ -3825,11 +3870,25 @@ export default function ChatPage() {
               )}
 
               {/* MESSAGES */}
-              <div className="relative min-h-0 flex-1">
+              <div
+                className="relative min-h-0 flex-1 overflow-hidden bg-sd-bg"
+                style={
+                  activeWallpaperBackground
+                    ? { background: activeWallpaperBackground }
+                    : undefined
+                }
+              >
+                {activeWallpaperBackground && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[#0b0810]/55"
+                  />
+                )}
+
                 <div
                   ref={messagesContainerRef}
                   onScroll={handleMessagesScroll}
-                  className="h-full overflow-y-auto px-5 py-6"
+                  className="relative z-10 h-full overflow-y-auto px-5 py-6"
                 >
                   {isLoadingMessages ? (
                     <p className="text-sm text-sd-muted">
@@ -3838,7 +3897,7 @@ export default function ChatPage() {
                   ) : (
                     <>
                       {messageError && (
-                        <p className="mb-4 text-sm text-red-400">
+                        <p className="mb-4 text-sm text-sd-danger">
                           {messageError}
                         </p>
                       )}
@@ -3923,6 +3982,15 @@ export default function ChatPage() {
 
                           const isStickerMessage =
                             message.messageType === "sticker" && !isDeleted;
+                          const isMediaMessage =
+                            !isDeleted &&
+                            Boolean(message.messageType) &&
+                            message.messageType !== "text";
+                          const isPurpleBubble =
+                            isStickerMessage || isMediaMessage;
+                          const bubbleShape = isMine
+                            ? "rounded-br-md"
+                            : "rounded-bl-md";
 
                           return (
                             <div
@@ -3932,27 +4000,35 @@ export default function ChatPage() {
                                 isMine ? "items-end" : "items-start"
                               } ${
                                 isHighlighted
-                                  ? "bg-green-500/10 ring-1 ring-green-500/60"
+                                  ? "bg-sd-primary/10 ring-1 ring-sd-primary/60"
                                   : ""
                               }`}
                             >
                               <div
-                                className={`max-w-[75%] rounded-lg text-sm ${
-                                  isStickerMessage
-                                    ? "bg-transparent"
-                                    : `px-4 py-2 ${
+                                className={`max-w-[78%] text-sm ${
+                                  isPurpleBubble
+                                    ? `rounded-[18px] ${
+                                        isStickerMessage ? "p-2.5" : "px-4 py-2.5"
+                                      } shadow-[0_2px_12px_rgba(8,5,14,0.2)] sd-grad-bubble-media text-white ${bubbleShape}`
+                                    : `rounded-[18px] px-4 py-2.5 shadow-[0_2px_12px_rgba(8,5,14,0.2)] ${bubbleShape} ${
                                         isMine
-                                          ? "bg-green-700 text-white"
-                                          : "bg-[#242424] text-gray-100"
+                                          ? "sd-grad-bubble-out text-white"
+                                          : "sd-grad-bubble-in text-sd-text"
                                       }`
                                 } ${
                                   isHighlighted
-                                    ? "ring-2 ring-green-400"
+                                    ? "ring-2 ring-sd-pink"
                                     : ""
                                 }`}
                               >
                                 {isGroup && !isMine && !isDeleted && (
-                                  <p className="mb-1 text-xs font-semibold text-green-400">
+                                  <p
+                                    className={`mb-1 text-xs font-semibold ${
+                                      isPurpleBubble
+                                        ? "text-white/90"
+                                        : "text-sd-pink"
+                                    }`}
+                                  >
                                     {sender?.name || "Group Member"}
                                   </p>
                                 )}
@@ -3960,9 +4036,9 @@ export default function ChatPage() {
                                 {!isDeleted && message.isPinned && (
                                   <p
                                     className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${
-                                      isMine
-                                        ? "text-green-200"
-                                        : "text-green-400"
+                                      isPurpleBubble
+                                        ? "text-white/85"
+                                        : "text-sd-pink"
                                     }`}
                                   >
                                     📌 Pinned
@@ -3975,16 +4051,32 @@ export default function ChatPage() {
                                     onClick={() =>
                                       scrollToMessage(getId(replyTo))
                                     }
-                                    className="mb-1 block w-full rounded border-l-2 border-green-400 bg-black/20 px-2 py-1 text-left"
+                                    className={`mb-1.5 block w-full rounded-[8px] border-l-2 px-2.5 py-1.5 text-left ${
+                                      isPurpleBubble
+                                        ? "border-white/60 bg-black/20"
+                                        : "border-sd-pink bg-[#15111f]/35"
+                                    }`}
                                   >
-                                    <p className="truncate text-[11px] font-semibold text-green-300">
+                                    <p
+                                      className={`truncate text-[11px] font-semibold ${
+                                        isPurpleBubble
+                                          ? "text-white"
+                                          : "text-sd-pink"
+                                      }`}
+                                    >
                                       {getId(replyTo.sender) ===
                                       currentUserId
                                         ? "You"
                                         : replyTo.sender?.name ||
                                           "Member"}
                                     </p>
-                                    <p className="truncate text-[11px] text-sd-muted">
+                                    <p
+                                      className={`truncate text-[11px] ${
+                                        isPurpleBubble
+                                          ? "text-white/75"
+                                          : "text-sd-muted"
+                                      }`}
+                                    >
                                       {replyPreviewText}
                                     </p>
                                   </button>
@@ -4016,9 +4108,21 @@ export default function ChatPage() {
                                   </>
                                 )}
 
-                                <div className="mt-1 flex items-center justify-end gap-2 text-[10px] text-sd-muted">
+                                <div
+                                  className={`mt-1 flex items-center justify-end gap-2 text-[10px] ${
+                                    isPurpleBubble
+                                      ? "text-white/70"
+                                      : "text-sd-muted"
+                                  }`}
+                                >
                                   {message.editedAt && !isDeleted && (
-                                    <span className="italic text-sd-muted">
+                                    <span
+                                      className={`italic ${
+                                        isPurpleBubble
+                                          ? "text-white/70"
+                                          : "text-sd-muted"
+                                      }`}
+                                    >
                                       Edited
                                     </span>
                                   )}
@@ -4043,8 +4147,12 @@ export default function ChatPage() {
                                       }
                                       className={
                                         status === "read"
-                                          ? "text-sky-400"
-                                          : "text-sd-muted"
+                                          ? isPurpleBubble
+                                            ? "text-white"
+                                            : "text-sd-pink"
+                                          : isPurpleBubble
+                                            ? "text-white/70"
+                                            : "text-sd-muted"
                                       }
                                     >
                                       {status === "sent" ? "✓" : "✓✓"}
@@ -4078,8 +4186,8 @@ export default function ChatPage() {
                                       }
                                       className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
                                         group.mine
-                                          ? "bg-green-600/40 text-white ring-1 ring-green-500"
-                                          : "bg-[#2a2a2a] text-gray-200 hover:bg-[#333333]"
+                                          ? "sd-grad-chip ring-1 ring-sd-pink/40"
+                                          : "bg-sd-bubble-in text-sd-text hover:bg-sd-icon-hover"
                                       }`}
                                     >
                                       <span>{group.emoji}</span>
@@ -4093,81 +4201,10 @@ export default function ChatPage() {
 
                               {!isDeleted && (
                                 <div
-                                  className={`mt-1 flex gap-3 text-[11px] text-sd-muted ${
+                                  className={`relative mt-1 flex items-center gap-2 text-[11px] text-sd-muted ${
                                     isMine ? "justify-end" : "justify-start"
                                   }`}
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleStartReply(message)
-                                    }
-                                    className="hover:text-gray-200"
-                                  >
-                                    Reply
-                                  </button>
-
-                                  <div className="relative">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleToggleReactionPicker(message)
-                                      }
-                                      className="hover:text-gray-200"
-                                    >
-                                      {myReaction?.emoji || "😊 React"}
-                                    </button>
-
-                                    {reactPickerMessageId === messageId && (
-                                      <ReactionPicker
-                                        currentEmoji={myReaction?.emoji}
-                                        onSelect={(emoji) =>
-                                          handleSelectReaction(
-                                            message,
-                                            emoji
-                                          )
-                                        }
-                                        onClose={() =>
-                                          setReactPickerMessageId(null)
-                                        }
-                                      />
-                                    )}
-                                  </div>
-
-                                  {isMine && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleStartEdit(message)
-                                      }
-                                      className="hover:text-gray-200"
-                                    >
-                                      Edit
-                                    </button>
-                                  )}
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleDeleteForMe(message)
-                                    }
-                                    className="hover:text-gray-200"
-                                  >
-                                    Delete for me
-                                  </button>
-
-                                  {isMine && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleDeleteForEveryone(message)
-                                      }
-                                      className="hover:text-red-400"
-                                    >
-                                      Delete for everyone
-                                    </button>
-                                  )}
-
                                   <div className="relative">
                                     <button
                                       type="button"
@@ -4184,10 +4221,28 @@ export default function ChatPage() {
                                             : messageId
                                         )
                                       }
-                                      className="rounded px-1 leading-none hover:text-gray-200"
+                                      className="rounded-full px-1.5 py-0.5 leading-none text-sd-faint opacity-70 transition-all hover:bg-sd-icon hover:text-sd-text hover:opacity-100 focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                                     >
                                       ⋮
                                     </button>
+
+                                    {reactPickerMessageId === messageId && (
+                                      <ReactionPicker
+                                        currentEmoji={myReaction?.emoji}
+                                        onSelect={(emoji) =>
+                                          handleSelectReaction(
+                                            message,
+                                            emoji
+                                          )
+                                        }
+                                        onClose={() =>
+                                          setReactPickerMessageId(null)
+                                        }
+                                        className={
+                                          isMine ? "right-0" : "left-0"
+                                        }
+                                      />
+                                    )}
 
                                     {openMessageMenuId === messageId && (
                                       <>
@@ -4200,7 +4255,7 @@ export default function ChatPage() {
 
                                         <div
                                           role="menu"
-                                          className={`absolute bottom-full z-30 mb-1 w-44 rounded-lg border border-[#30274a] bg-[#1c1c1c] py-1 text-left text-xs text-sd-muted shadow-2xl ${
+                                          className={`absolute bottom-full z-30 mb-1 w-44 rounded-lg border border-sd-border bg-sd-input py-1 text-left text-xs text-sd-muted shadow-2xl ${
                                             isMine ? "right-0" : "left-0"
                                           }`}
                                         >
@@ -4211,10 +4266,38 @@ export default function ChatPage() {
                                               setOpenMessageMenuId(null);
                                               handleStartReply(message);
                                             }}
-                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                            className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
                                           >
                                             Reply
                                           </button>
+
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                              setOpenMessageMenuId(null);
+                                              handleToggleReactionPicker(
+                                                message
+                                              );
+                                            }}
+                                            className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
+                                          >
+                                            React
+                                          </button>
+
+                                          {isMine && (
+                                            <button
+                                              type="button"
+                                              role="menuitem"
+                                              onClick={() => {
+                                                setOpenMessageMenuId(null);
+                                                handleStartEdit(message);
+                                              }}
+                                              className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
+                                            >
+                                              Edit
+                                            </button>
+                                          )}
 
                                           <button
                                             type="button"
@@ -4225,7 +4308,7 @@ export default function ChatPage() {
                                             onClick={() =>
                                               handleTogglePin(message)
                                             }
-                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a] disabled:opacity-50"
+                                            className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover disabled:opacity-50"
                                           >
                                             {pinningMessageId === messageId
                                               ? message.isPinned
@@ -4242,7 +4325,7 @@ export default function ChatPage() {
                                             onClick={() =>
                                               handleCopyMessage(message)
                                             }
-                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                            className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
                                           >
                                             {copiedMessageId === messageId
                                               ? "Copied ✓"
@@ -4256,7 +4339,7 @@ export default function ChatPage() {
                                               setOpenMessageMenuId(null);
                                               handleDeleteForMe(message);
                                             }}
-                                            className="block w-full px-4 py-2 text-left hover:bg-[#2a2a2a]"
+                                            className="block w-full px-4 py-2 text-left hover:bg-sd-bubble-in-hover"
                                           >
                                             Delete for me
                                           </button>
@@ -4271,7 +4354,7 @@ export default function ChatPage() {
                                                   message
                                                 );
                                               }}
-                                              className="block w-full px-4 py-2 text-left text-red-400 hover:bg-[#2a2a2a]"
+                                              className="block w-full px-4 py-2 text-left text-sd-danger hover:bg-sd-bubble-in-hover"
                                             >
                                               Delete for everyone
                                             </button>
@@ -4294,7 +4377,7 @@ export default function ChatPage() {
                   <button
                     type="button"
                     onClick={() => scrollToBottom("smooth")}
-                    className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-green-600 px-4 py-2 text-xs font-semibold text-white shadow-lg hover:bg-green-700"
+                    className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full sd-grad-primary px-4 py-2 text-xs font-semibold text-white shadow-lg hover:brightness-110"
                   >
                     New messages ↓
                   </button>
@@ -4303,9 +4386,9 @@ export default function ChatPage() {
 
               {/* REPLY PREVIEW BAR */}
               {replyTarget && !editingMessageId && (
-                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#252525] bg-[#161616] px-4 py-2">
-                  <div className="min-w-0 flex-1 border-l-2 border-green-500 pl-3">
-                    <p className="truncate text-xs font-semibold text-green-400">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-sd-border bg-sd-panel px-4 py-2">
+                  <div className="min-w-0 flex-1 border-l-2 border-sd-primary pl-3">
+                    <p className="truncate text-xs font-semibold text-sd-pink">
                       Replying to{" "}
                       {getId(replyTarget.sender) === currentUserId
                         ? "yourself"
@@ -4320,7 +4403,7 @@ export default function ChatPage() {
                     type="button"
                     onClick={handleCancelReply}
                     title="Cancel reply"
-                    className="shrink-0 text-sd-muted hover:text-white"
+                    className="shrink-0 text-sd-muted hover:text-sd-text"
                   >
                     ✕
                   </button>
@@ -4329,13 +4412,13 @@ export default function ChatPage() {
 
               {/* EDITING BAR */}
               {editingMessageId && (
-                <div className="flex shrink-0 items-center justify-between border-t border-[#252525] bg-[#161616] px-4 py-2 text-xs text-sd-muted">
+                <div className="flex shrink-0 items-center justify-between border-t border-sd-border bg-sd-panel px-4 py-2 text-xs text-sd-muted">
                   <span>Editing message</span>
 
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="text-sd-muted hover:text-white"
+                    className="text-sd-muted hover:text-sd-text"
                   >
                     Cancel
                   </button>
@@ -4356,7 +4439,7 @@ export default function ChatPage() {
 
               {/* VOICE RECORDER */}
               {showVoiceRecorder ? (
-                <div className="shrink-0 border-t border-[#252525] bg-[#111111] p-4">
+                <div className="shrink-0 border-t border-sd-border bg-sd-rail p-4">
                   <VoiceRecorder
                     isUploading={isUploadingMedia}
                     onSend={handleUploadMedia}
@@ -4367,7 +4450,7 @@ export default function ChatPage() {
                 /* MESSAGE INPUT */
                 <form
                   onSubmit={handleSendMessage}
-                  className="flex shrink-0 items-center gap-3 border-t border-[#252525] bg-[#111111] p-4"
+                  className="sd-grad-panel flex shrink-0 items-center gap-2.5 border-t border-sd-border p-3.5 sm:p-4"
                 >
                   <input
                     ref={fileInputRef}
@@ -4383,9 +4466,9 @@ export default function ChatPage() {
                         type="button"
                         title="Emoji, GIFs and stickers"
                         onClick={() => setShowPicker((current) => !current)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-sd-muted hover:bg-[#333333]"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
                       >
-                        😊
+                        <Icon name="emoji" size={19} />
                       </button>
 
                       <button
@@ -4393,9 +4476,9 @@ export default function ChatPage() {
                         title="Attach file"
                         disabled={isUploadingMedia}
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-sd-muted hover:bg-[#333333] disabled:opacity-50"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
                       >
-                        📎
+                        <Icon name="attach" size={18} />
                       </button>
 
                       <button
@@ -4403,9 +4486,9 @@ export default function ChatPage() {
                         title="Record voice message"
                         disabled={isUploadingMedia}
                         onClick={() => setShowVoiceRecorder(true)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-sd-muted hover:bg-[#333333] disabled:opacity-50"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
                       >
-                        🎙
+                        <Icon name="mic" size={18} />
                       </button>
                     </>
                   )}
@@ -4418,7 +4501,7 @@ export default function ChatPage() {
                       editingMessageId ? "Edit message" : "Type a message"
                     }
                     maxLength={5000}
-                    className="min-w-0 flex-1 rounded-lg border border-[#30274a] bg-[#1c1c1c] px-4 py-3 text-sm text-white outline-none focus:border-green-500"
+                    className="min-w-0 flex-1 rounded-[14px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
                   />
 
                   {!editingMessageId && (
@@ -4435,9 +4518,9 @@ export default function ChatPage() {
                         setShowPicker(false);
                         setShowScheduleDialog(true);
                       }}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#252525] text-xl text-sd-muted hover:bg-[#333333] disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
                     >
-                      ⏰
+                      <Icon name="calendar" size={18} />
                     </button>
                   )}
 
@@ -4449,7 +4532,7 @@ export default function ChatPage() {
                       isSavingEdit ||
                       isUploadingMedia
                     }
-                    className="rounded-lg bg-green-600 px-5 py-3 text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                    className="sd-grad-primary flex h-11 shrink-0 items-center gap-2 rounded-[13px] px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(189,74,126,0.28)] hover:brightness-110 disabled:opacity-50"
                   >
                     {editingMessageId
                       ? isSavingEdit
@@ -4463,23 +4546,23 @@ export default function ChatPage() {
               )}
 
               {isUploadingMedia && (
-                <p className="border-t border-[#252525] bg-[#111111] px-4 py-2 text-xs text-sd-muted">
+                <p className="border-t border-sd-border bg-sd-rail px-4 py-2 text-xs text-sd-muted">
                   Uploading media...
                 </p>
               )}
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center">
-              <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-[#171717]">
-                <span className="text-5xl text-gray-600">◉</span>
+            <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+              <div className="sd-grad-primary mb-5 flex h-24 w-24 items-center justify-center rounded-[28px] text-white shadow-[0_18px_44px_rgba(189,74,126,0.35)]">
+                <Icon name="chats" size={44} />
               </div>
 
-              <h2 className="text-2xl font-semibold text-gray-200">
+              <h2 className="font-display text-3xl tracking-[0.04em] text-sd-text">
                 Welcome to Exchango
               </h2>
 
-              <p className="mt-3 text-sm text-sd-muted">
-                Select a chat to start messaging.
+              <p className="mt-3 max-w-xs text-sm text-sd-muted">
+                Select a chat to start messaging, or start a new conversation.
               </p>
             </div>
           )}
@@ -4488,15 +4571,17 @@ export default function ChatPage() {
 
       {/* STATUS UPDATES */}
       {showStatuses && (
-        <StatusList
-          groups={statusGroups}
-          currentUserId={currentUserId}
-          isLoading={isLoadingStatuses}
-          error={statusError}
-          onOpenGroup={(group) => setStatusViewerGroup(group)}
-          onOpenCreator={() => setShowStatusCreator(true)}
-          onClose={closeStatuses}
-        />
+        <div className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-sd-bg">
+          <StatusList
+            groups={statusGroups}
+            currentUserId={currentUserId}
+            isLoading={isLoadingStatuses}
+            error={statusError}
+            onOpenGroup={(group) => setStatusViewerGroup(group)}
+            onOpenCreator={() => setShowStatusCreator(true)}
+            onClose={closeStatuses}
+          />
+        </div>
       )}
 
       {statusViewerGroup && (
@@ -4546,6 +4631,39 @@ export default function ChatPage() {
           currentUserId={currentUserId}
           onClose={() => setShowBroadcastModal(false)}
           onSent={handleBroadcastSent}
+        />
+      )}
+
+      {wallpaperTarget && (
+        <WallpaperPicker
+          open
+          onClose={() => setWallpaperTarget(null)}
+          currentWallpaper={
+            conversationWallpapers[wallpaperTarget.conversationId] ||
+            defaultWallpaper ||
+            null
+          }
+          title={`Wallpaper — ${wallpaperTarget.title || "Conversation"}`}
+          description="Choose a wallpaper for this conversation only. Other chats keep the default wallpaper."
+          resetLabel="Use default wallpaper"
+          canReset={Boolean(
+            conversationWallpapers[wallpaperTarget.conversationId]
+          )}
+          onApply={(wallpaper) => {
+            if (wallpaper) {
+              setConversationWallpaper(
+                wallpaperTarget.conversationId,
+                wallpaper
+              );
+            } else {
+              resetConversationWallpaper(wallpaperTarget.conversationId);
+            }
+            setWallpaperTarget(null);
+          }}
+          onReset={() => {
+            resetConversationWallpaper(wallpaperTarget.conversationId);
+            setWallpaperTarget(null);
+          }}
         />
       )}
     </main>

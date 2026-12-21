@@ -3,55 +3,55 @@
 import { useRouter } from "next/navigation";
 
 import { useAuthStore } from "@/stores/auth.store";
+import { AppShell, PageHeader } from "@/components/layout/shell";
 import { Btn } from "@/components/ui/btn";
+import { Icon } from "@/components/ui/icons";
 
 export default function CallsPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-sd-bg text-sd-text">
-      <aside className="hidden shrink-0 flex-col items-center justify-between border-r border-[#30274a] bg-sd-rail py-5 gap-2 md:flex" style={{ width: 64 }}>
-        <div className="flex flex-col items-center gap-4">
-          <button title="Chats" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">☰</button>
-          <button title="Calls" className="flex h-11 w-11 items-center justify-center rounded-full bg-sd-raised text-sd-pink">☎</button>
-          <button title="Status" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">◉</button>
-          <button title="Groups" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">👥</button>
-          <button title="Contacts" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">📇</button>
-        </div>
-        <button
-          onClick={() => router.push("/profile")}
-          title="Profile"
-          className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-sd-raised text-lg font-semibold hover:border-sd-violet"
-        >
-          {user?.avatar?.url ? (
-            <img src={user.avatar.url} alt="Profile" className="h-full w-full object-cover" />
-          ) : (
-            user?.name?.charAt(0).toUpperCase()
-          )}
-        </button>
-      </aside>
+    <AppShell active="calls" user={user}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PageHeader title="Calls" subtitle="Voice and video calls" />
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-[#30274a] px-5 bg-sd-rail">
-          <h1 className="text-xl font-semibold font-display">Calls</h1>
-          <Btn asChild variant="secondary" size="sm" onClick={() => router.push("/chat")}>
-            <button>Back to chats</button>
-          </Btn>
-        </header>
+        <div className="flex min-w-0 flex-1 items-center justify-center overflow-y-auto p-6">
+          <div className="sd-grad-card relative w-full max-w-md overflow-hidden rounded-[24px] border border-sd-border p-8 text-center">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#6b51a8]/30 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+            />
 
-        <div className="flex-1 min-w-0 flex flex-col items-center justify-center p-6 text-sd-muted">
-          <span className="text-4xl mb-2">☎</span>
-          <h2 className="text-lg font-semibold text-sd-text">Calls</h2>
-          <p className="mt-1 text-sm">
-            Call functionality is not available in the current backend.
-            There are no call APIs or call sockets to connect to.
-          </p>
-          <Btn variant="outline" size="sm" mt-4 onClick={() => router.push("/chat")}>
-            Back to chats
-          </Btn>
+            <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] sd-grad-violet text-white shadow-[0_12px_32px_rgba(107,81,168,0.38)]">
+              <Icon name="calls" size={28} />
+            </div>
+
+            <span className="sd-grad-chip relative mt-5 inline-flex rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f8d8e7]">
+              Coming soon
+            </span>
+
+            <h2 className="relative mt-4 font-display text-3xl tracking-[0.03em] text-sd-text">
+              Calls aren&apos;t here yet
+            </h2>
+            <p className="relative mx-auto mt-2 max-w-sm text-sm leading-relaxed text-sd-muted">
+              Call functionality is not available in the current backend.
+              There are no call APIs or call sockets to connect to yet — when
+              they arrive, they&apos;ll live right here.
+            </p>
+
+            <div className="relative mt-7 flex justify-center">
+              <Btn variant="primary" size="md" onClick={() => router.push("/chat")}>
+                Back to chats
+              </Btn>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

@@ -366,7 +366,7 @@ export default function BroadcastModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
       onClick={() => {
         if (!isSending) onClose();
       }}
@@ -376,14 +376,14 @@ export default function BroadcastModal({
         aria-modal="true"
         aria-label="Broadcast message"
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl border border-[#333333] bg-[#151515] text-white shadow-2xl"
+        className="sd-grad-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#252525] px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-4">
           <div>
-            <h2 className="text-lg font-semibold">
+            <h2 className="font-display text-xl tracking-[0.03em] text-sd-text">
               Broadcast Message
             </h2>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-sd-muted">
               Sends a separate private message to each recipient.
               Recipients never see each other.
             </p>
@@ -394,7 +394,7 @@ export default function BroadcastModal({
             title="Close"
             disabled={isSending}
             onClick={onClose}
-            className="text-xl text-gray-400 hover:text-white disabled:opacity-50"
+            className="text-xl text-sd-muted hover:text-sd-text disabled:opacity-50"
           >
             ✕
           </button>
@@ -407,23 +407,23 @@ export default function BroadcastModal({
           {/* RECIPIENTS */}
           <section>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-sd-muted">
                 Recipients
               </h3>
-              <span className="text-[11px] text-gray-500">
+              <span className="text-[11px] text-sd-muted">
                 {selectedRecipients.length} selected
               </span>
             </div>
 
             {selectedRecipients.length > 0 && (
-              <div className="mb-3 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-[#2a2a2a] bg-[#181818] p-2">
+              <div className="mb-3 flex max-h-24 flex-wrap gap-1.5 overflow-y-auto rounded-[12px] border border-sd-border bg-sd-input p-2">
                 {selectedRecipients.map((recipient) => {
                   const id = getId(recipient);
 
                   return (
                     <span
                       key={id}
-                      className="flex items-center gap-1.5 rounded-full bg-green-900/40 py-1 pl-2.5 pr-1.5 text-[11px] text-green-200"
+                      className="flex items-center gap-1.5 rounded-full bg-sd-raised py-1 pl-2.5 pr-1.5 text-[11px] text-sd-pink"
                     >
                       {recipient.name || recipient.username || "User"}
                       <button
@@ -432,7 +432,7 @@ export default function BroadcastModal({
                           recipient.name || "recipient"
                         }`}
                         onClick={() => removeRecipient(id)}
-                        className="rounded-full px-1 text-green-200 hover:bg-black/30 hover:text-white"
+                        className="rounded-full px-1 text-sd-pink hover:bg-sd-raised-hover hover:text-sd-text"
                       >
                         ✕
                       </button>
@@ -449,16 +449,16 @@ export default function BroadcastModal({
                 setSearchQuery(event.target.value)
               }
               placeholder="Search contacts by name, username or email"
-              className="mb-2 w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-xs text-white outline-none focus:border-green-500"
+              className="mb-2 w-full rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-xs text-sd-text outline-none focus:border-sd-primary"
             />
 
-            <div className="max-h-48 overflow-y-auto rounded-lg border border-[#2a2a2a] bg-[#191919]">
+            <div className="max-h-48 overflow-y-auto rounded-[12px] border border-sd-border bg-sd-input">
               {isLoadingContacts ? (
-                <p className="p-3 text-xs text-gray-500">
+                <p className="p-3 text-xs text-sd-muted">
                   Loading contacts...
                 </p>
               ) : filteredContacts.length === 0 ? (
-                <p className="p-3 text-xs text-gray-500">
+                <p className="p-3 text-xs text-sd-muted">
                   {contacts.length === 0
                     ? "No contacts yet. Add a contact by email below."
                     : "No contacts match your search."}
@@ -475,14 +475,14 @@ export default function BroadcastModal({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleRecipient(contact)}
-                      className={`flex w-full items-center gap-3 border-b border-[#252525] px-3 py-2 text-left last:border-b-0 ${
+                      className={`flex w-full items-center gap-3 border-b border-sd-border px-3 py-2 text-left last:border-b-0 ${
                         selected
-                          ? "bg-green-950/30"
-                          : "hover:bg-[#222222]"
+                          ? "bg-sd-card"
+                          : "hover:bg-sd-card"
                       }`}
                     >
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#303030] bg-cover bg-center text-xs font-semibold"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sd-border bg-cover bg-center text-xs font-semibold"
                         style={
                           avatarUrl
                             ? {
@@ -502,10 +502,10 @@ export default function BroadcastModal({
                       </span>
 
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-semibold text-gray-100">
+                        <span className="block truncate text-xs font-semibold text-sd-text">
                           {contact.name || "Unknown User"}
                         </span>
-                        <span className="block truncate text-[11px] text-gray-500">
+                        <span className="block truncate text-[11px] text-sd-muted">
                           {contact.email ||
                             contact.username ||
                             "No email"}
@@ -515,8 +515,8 @@ export default function BroadcastModal({
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] ${
                           selected
-                            ? "border-green-500 bg-green-600 text-white"
-                            : "border-[#444444] text-transparent"
+                            ? "border-sd-primary sd-grad-primary text-white"
+                            : "border-sd-border text-transparent"
                         }`}
                       >
                         ✓
@@ -528,7 +528,7 @@ export default function BroadcastModal({
             </div>
 
             {contactsError && (
-              <p className="mt-2 text-xs text-red-400">
+              <p className="mt-2 text-xs text-sd-danger">
                 {contactsError}
               </p>
             )}
@@ -543,33 +543,33 @@ export default function BroadcastModal({
                   setContactActionMessage("");
                 }}
                 placeholder="Add contact by email"
-                className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-xs text-white outline-none focus:border-green-500"
+                className="min-w-0 flex-1 rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-xs text-sd-text outline-none focus:border-sd-primary"
               />
               <button
                 type="button"
                 disabled={isAddingContact}
                 onClick={handleAddContact}
-                className="shrink-0 rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-200 hover:bg-[#333333] disabled:opacity-50"
+                className="shrink-0 rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
               >
                 {isAddingContact ? "Adding..." : "Add"}
               </button>
             </div>
 
             {contactActionMessage && (
-              <p className="mt-1.5 text-[11px] text-green-400">
+              <p className="mt-1.5 text-[11px] text-sd-pink">
                 {contactActionMessage}
               </p>
             )}
           </section>
 
           {/* SAVED LISTS */}
-          <section className="rounded-lg border border-[#2a2a2a] bg-[#191919] p-3">
+          <section className="rounded-[16px] border border-sd-border bg-sd-input/60 p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-sd-muted">
                 Saved broadcast lists
               </h3>
               {isLoadingLists && (
-                <span className="text-[11px] text-gray-500">
+                <span className="text-[11px] text-sd-muted">
                   Loading...
                 </span>
               )}
@@ -584,7 +584,7 @@ export default function BroadcastModal({
                 }
                 maxLength={100}
                 placeholder="Name this recipient list"
-                className="min-w-0 flex-1 rounded-lg border border-[#333333] bg-[#141414] px-3 py-2 text-xs text-white outline-none focus:border-green-500"
+                className="min-w-0 flex-1 rounded-lg border border-sd-border bg-sd-panel px-3 py-2 text-xs text-sd-text outline-none focus:border-sd-primary"
               />
               <button
                 type="button"
@@ -593,7 +593,7 @@ export default function BroadcastModal({
                   selectedRecipients.length === 0
                 }
                 onClick={handleSaveList}
-                className="shrink-0 rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-200 hover:bg-[#333333] disabled:opacity-50"
+                className="shrink-0 rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-text hover:bg-sd-icon-hover disabled:opacity-50"
               >
                 {listActionId === "saving"
                   ? "Saving..."
@@ -602,7 +602,7 @@ export default function BroadcastModal({
             </div>
 
             {lists.length === 0 && !isLoadingLists ? (
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-sd-muted">
                 No saved lists yet. Select recipients and save them for
                 reuse.
               </p>
@@ -614,13 +614,13 @@ export default function BroadcastModal({
                   return (
                     <div
                       key={id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2a2a2a] bg-[#161616] px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sd-border bg-sd-panel px-3 py-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-gray-200">
+                        <p className="truncate text-xs font-medium text-sd-text">
                           {list.name}
                         </p>
-                        <p className="text-[10px] text-gray-500">
+                        <p className="text-[10px] text-sd-muted">
                           {list.recipients?.length || 0} recipient
                           {(list.recipients?.length || 0) === 1
                             ? ""
@@ -633,7 +633,7 @@ export default function BroadcastModal({
                           type="button"
                           disabled={Boolean(listActionId)}
                           onClick={() => handleLoadList(list)}
-                          className="rounded-md bg-green-700 px-2.5 py-1 text-[11px] text-white hover:bg-green-600 disabled:opacity-50"
+                          className="rounded-md sd-grad-primary px-2.5 py-1 text-[11px] text-white hover:brightness-110 disabled:opacity-50"
                         >
                           Use
                         </button>
@@ -641,7 +641,7 @@ export default function BroadcastModal({
                           type="button"
                           disabled={Boolean(listActionId)}
                           onClick={() => handleDeleteList(list)}
-                          className="rounded-md bg-[#252525] px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-950/60 disabled:opacity-50"
+                          className="rounded-md bg-sd-icon px-2.5 py-1 text-[11px] text-sd-danger hover:bg-sd-danger/10 disabled:opacity-50"
                         >
                           {listActionId === id
                             ? "Deleting..."
@@ -655,13 +655,13 @@ export default function BroadcastModal({
             )}
 
             {listsError && (
-              <p className="mt-2 text-xs text-red-400">
+              <p className="mt-2 text-xs text-sd-danger">
                 {listsError}
               </p>
             )}
 
             {listActionMessage && (
-              <p className="mt-2 text-[11px] text-green-400">
+              <p className="mt-2 text-[11px] text-sd-pink">
                 {listActionMessage}
               </p>
             )}
@@ -671,7 +671,7 @@ export default function BroadcastModal({
           <section>
             <label
               htmlFor="broadcast-message-text"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-sd-muted"
             >
               Message
             </label>
@@ -686,40 +686,40 @@ export default function BroadcastModal({
               rows={3}
               maxLength={5000}
               placeholder="Write a message to broadcast"
-              className="w-full resize-none rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm text-white outline-none focus:border-green-500"
+              className="w-full resize-none rounded-lg border border-sd-border bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
             />
-            <p className="mt-1 text-right text-[10px] text-gray-500">
+            <p className="mt-1 text-right text-[10px] text-sd-muted">
               {messageText.length}/5000
             </p>
           </section>
 
           {error && (
-            <p className="rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2 text-xs text-red-400">
+            <p className="rounded-lg border border-sd-danger/40 bg-sd-danger/10 px-3 py-2 text-xs text-sd-danger">
               {error}
             </p>
           )}
 
           {result && (
-            <section className="rounded-lg border border-[#2a2a2a] bg-[#191919] p-3">
+            <section className="rounded-[16px] border border-sd-border bg-sd-input/60 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-sd-muted">
                   Broadcast result
                 </h3>
-                <span className="text-[11px] text-gray-300">
+                <span className="text-[11px] text-sd-muted">
                   {result.sentCount} sent · {result.failedCount}{" "}
                   failed · {result.totalRecipients} total
                 </span>
               </div>
 
               {result.alreadyProcessed && (
-                <p className="mb-2 text-[11px] text-yellow-300">
+                <p className="mb-2 text-[11px] text-sd-warning">
                   This request was already processed. No duplicate
                   messages were sent.
                 </p>
               )}
 
               {result.failedCount > 0 && (
-                <p className="mb-2 text-[11px] text-gray-400">
+                <p className="mb-2 text-[11px] text-sd-muted">
                   Press Send again to retry only the failed recipients.
                   Change the message or recipients to start a new
                   broadcast instead.
@@ -730,9 +730,9 @@ export default function BroadcastModal({
                 {resultRows.map((entry) => (
                   <div
                     key={`${entry.recipientId}-${entry.status}`}
-                    className="flex items-center justify-between gap-2 rounded bg-[#151515] px-2 py-1 text-[11px]"
+                    className="flex items-center justify-between gap-2 rounded bg-sd-panel px-2 py-1 text-[11px]"
                   >
-                    <span className="truncate text-gray-300">
+                    <span className="truncate text-sd-muted">
                       {entry.name ||
                         entry.recipient?.name ||
                         "Recipient"}
@@ -740,8 +740,8 @@ export default function BroadcastModal({
                     <span
                       className={`shrink-0 ${
                         entry.status === "sent"
-                          ? "text-green-400"
-                          : "text-red-400"
+                          ? "text-sd-pink"
+                          : "text-sd-danger"
                       }`}
                     >
                       {entry.status === "sent"
@@ -756,12 +756,12 @@ export default function BroadcastModal({
             </section>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-[#252525] pt-4">
+          <div className="flex justify-end gap-2 border-t border-sd-border pt-4">
             <button
               type="button"
               disabled={isSending}
               onClick={onClose}
-              className="rounded-lg bg-[#252525] px-4 py-2 text-sm text-gray-300 hover:bg-[#333333] disabled:opacity-50"
+              className="rounded-[11px] bg-sd-raised px-4 py-2 text-sm font-medium text-sd-text hover:bg-sd-raised-hover disabled:opacity-50"
             >
               Close
             </button>
@@ -773,7 +773,7 @@ export default function BroadcastModal({
                 selectedRecipients.length === 0 ||
                 !messageText.trim()
               }
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+              className="sd-grad-primary rounded-[11px] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(189,74,126,0.28)] hover:brightness-110 disabled:opacity-50"
             >
               {isSending
                 ? "Sending..."

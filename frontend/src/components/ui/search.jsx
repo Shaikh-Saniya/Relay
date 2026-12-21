@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Icon } from "./icons";
 
 export const SearchInput = ({
   value,
@@ -10,30 +11,19 @@ export const SearchInput = ({
   ...props
 }) => (
   <label
-    className={cn("flex items-center gap-2 rounded-lg border border-[#30274a] bg-[#28203a] px-3 py-2 focus-within:border-sd-primary", className)}
+    className={cn(
+      "flex h-[42px] items-center gap-2 rounded-[14px] border border-transparent bg-sd-icon px-3.5 transition-colors focus-within:border-sd-primary focus-within:bg-sd-input",
+      className
+    )}
   >
-    <svg
-      aria-hidden="true"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-sd-muted"
-      viewBox="0 0 24 24"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
+    <Icon name="search" size={16} className="shrink-0 text-sd-muted" />
     <input
       type="search"
       value={value}
       onChange={onChange}
       placeholder={placeholder}
       aria-label={placeholder}
-      className="flex-1 bg-transparent text-sm text-sd-text outline-none placeholder-sd-faint"
+      className="min-w-0 flex-1 bg-transparent text-[13px] text-sd-text outline-none placeholder-sd-faint"
       {...props}
     />
   </label>

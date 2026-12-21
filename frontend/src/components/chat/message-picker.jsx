@@ -121,7 +121,7 @@ function EmojiTab({ onInsertEmoji }) {
           type="button"
           title={emoji.k}
           onClick={() => handleSelect(emoji.e)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-[#2a2a2a]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-sd-bubble-in-hover"
         >
           {emoji.e}
         </button>
@@ -135,14 +135,14 @@ function EmojiTab({ onInsertEmoji }) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search emojis"
-        className="mb-3 w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm outline-none focus:border-green-500"
+        className="mb-3 w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
       />
 
       {searchResults ? (
         searchResults.length > 0 ? (
           renderGrid(searchResults)
         ) : (
-          <p className="py-6 text-center text-sm text-gray-500">
+          <p className="py-6 text-center text-sm text-sd-muted">
             No emojis found
           </p>
         )
@@ -150,7 +150,7 @@ function EmojiTab({ onInsertEmoji }) {
         <>
           {!trimmedQuery && recentEmojis.length > 0 && (
             <div className="mb-3">
-              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
                 Recently used
               </h3>
               {renderGrid(recentEmojis.map((emoji) => ({ e: emoji, k: "recent" })))}
@@ -163,8 +163,8 @@ function EmojiTab({ onInsertEmoji }) {
               onClick={() => setCategory("all")}
               className={`shrink-0 rounded-full px-3 py-1 text-xs ${
                 category === "all"
-                  ? "bg-green-600 text-white"
-                  : "bg-[#252525] text-gray-300 hover:bg-[#333333]"
+                  ? "sd-grad-primary text-white"
+                  : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
               }`}
             >
               All
@@ -177,8 +177,8 @@ function EmojiTab({ onInsertEmoji }) {
                 onClick={() => setCategory(item.id)}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs ${
                   category === item.id
-                    ? "bg-green-600 text-white"
-                    : "bg-[#252525] text-gray-300 hover:bg-[#333333]"
+                    ? "sd-grad-primary text-white"
+                    : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
                 }`}
               >
                 {item.label}
@@ -189,7 +189,7 @@ function EmojiTab({ onInsertEmoji }) {
           {category === "all"
             ? EMOJI_CATEGORIES.map((item) => (
                 <div key={item.id} className="mb-3">
-                  <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
                     {item.label}
                   </h3>
                   {renderGrid(item.emojis)}
@@ -284,11 +284,11 @@ function GifTab({ onSendGif }) {
         value={query}
         onChange={(event) => handleQueryChange(event.target.value)}
         placeholder="Search GIFs"
-        className="mb-3 w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm outline-none focus:border-green-500"
+        className="mb-3 w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
       />
 
       {selectedGif && (
-        <div className="mb-3 rounded-xl border border-[#333333] bg-[#191919] p-3">
+        <div className="sd-grad-card mb-3 rounded-[16px] border border-sd-border p-3">
           <div className="flex items-start gap-3">
             <img
               src={selectedGif.previewUrl || selectedGif.url}
@@ -305,7 +305,7 @@ function GifTab({ onSendGif }) {
                 <button
                   type="button"
                   onClick={() => onSendGif(selectedGif)}
-                  className="rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold hover:bg-green-700"
+                  className="sd-grad-primary rounded-[10px] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
                 >
                   Send GIF
                 </button>
@@ -313,7 +313,7 @@ function GifTab({ onSendGif }) {
                 <button
                   type="button"
                   onClick={() => setSelectedGif(null)}
-                  className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-300 hover:bg-[#333333]"
+                  className="rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
                 >
                   Clear
                 </button>
@@ -324,17 +324,17 @@ function GifTab({ onSendGif }) {
       )}
 
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-gray-500">
+        <p className="py-6 text-center text-sm text-sd-muted">
           Searching GIFs...
         </p>
       ) : error ? (
-        <p className="py-6 text-center text-sm text-red-400">{error}</p>
+        <p className="py-6 text-center text-sm text-sd-danger">{error}</p>
       ) : !hasSearched ? (
-        <p className="py-6 text-center text-sm text-gray-500">
+        <p className="py-6 text-center text-sm text-sd-muted">
           Search for a GIF to send.
         </p>
       ) : gifs.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-500">
+        <p className="py-6 text-center text-sm text-sd-muted">
           No GIFs found
         </p>
       ) : (
@@ -346,7 +346,7 @@ function GifTab({ onSendGif }) {
               onClick={() => setSelectedGif(gif)}
               className={`overflow-hidden rounded-lg ${
                 selectedGif?.url === gif.url
-                  ? "ring-2 ring-green-500"
+                  ? "ring-2 ring-sd-primary"
                   : ""
               }`}
             >
@@ -361,7 +361,7 @@ function GifTab({ onSendGif }) {
         </div>
       )}
 
-      <p className="mt-3 text-right text-[10px] text-gray-600">
+      <p className="mt-3 text-right text-[10px] text-sd-muted">
         Powered by GIPHY
       </p>
     </div>
@@ -375,7 +375,7 @@ function GiphyStickerImage({ sticker, alt, className }) {
   if (!sticker?.previewUrl || failed) {
     return (
       <span
-        className={`flex items-center justify-center overflow-hidden rounded-lg bg-[#252525] p-1 text-center text-[10px] leading-tight text-gray-500 ${
+        className={`flex items-center justify-center overflow-hidden rounded-lg bg-sd-icon p-1 text-center text-[10px] leading-tight text-sd-muted ${
           className || ""
         }`}
       >
@@ -504,7 +504,7 @@ function GiphyStickerCollection({ onSendSticker }) {
 
   return (
     <div>
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
         GIPHY Stickers
       </h3>
 
@@ -513,11 +513,11 @@ function GiphyStickerCollection({ onSendSticker }) {
         onChange={handleQueryChange}
         placeholder="Search GIPHY stickers"
         aria-label="Search GIPHY stickers"
-        className="mb-3 w-full rounded-lg border border-[#333333] bg-[#1c1c1c] px-3 py-2 text-sm outline-none focus:border-green-500"
+        className="mb-3 w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
       />
 
       {selectedSticker && (
-        <div className="mb-3 rounded-xl border border-[#333333] bg-[#191919] p-3">
+        <div className="sd-grad-card mb-3 rounded-[16px] border border-sd-border p-3">
           <div className="flex items-start gap-3">
             <GiphyStickerImage
               sticker={selectedSticker}
@@ -534,7 +534,7 @@ function GiphyStickerCollection({ onSendSticker }) {
                 <button
                   type="button"
                   onClick={() => onSendSticker?.(selectedSticker)}
-                  className="rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold hover:bg-green-700"
+                  className="sd-grad-primary rounded-[10px] px-3 py-2 text-xs font-semibold text-white hover:brightness-110"
                 >
                   Send sticker
                 </button>
@@ -542,7 +542,7 @@ function GiphyStickerCollection({ onSendSticker }) {
                 <button
                   type="button"
                   onClick={() => setSelectedSticker(null)}
-                  className="rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-300 hover:bg-[#333333]"
+                  className="rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
                 >
                   Clear
                 </button>
@@ -553,24 +553,24 @@ function GiphyStickerCollection({ onSendSticker }) {
       )}
 
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-gray-500">
+        <p className="py-6 text-center text-sm text-sd-muted">
           {trimmedQuery
             ? "Searching GIPHY stickers..."
             : "Loading GIPHY stickers..."}
         </p>
       ) : error ? (
         <div className="py-6 text-center">
-          <p className="text-sm text-red-400">{error}</p>
+          <p className="text-sm text-sd-danger">{error}</p>
           <button
             type="button"
             onClick={handleRetry}
-            className="mt-2 rounded-lg bg-[#252525] px-3 py-2 text-xs text-gray-300 hover:bg-[#333333]"
+            className="mt-2 rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
           >
             Try again
           </button>
         </div>
       ) : hasLoaded && stickers.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-500">
+        <p className="py-6 text-center text-sm text-sd-muted">
           {trimmedQuery
             ? "No GIPHY stickers found"
             : "No trending GIPHY stickers available right now"}
@@ -583,9 +583,9 @@ function GiphyStickerCollection({ onSendSticker }) {
               type="button"
               title={sticker.title}
               onClick={() => setSelectedSticker(sticker)}
-              className={`flex aspect-square items-center justify-center rounded-lg p-1 hover:bg-[#2a2a2a] ${
+              className={`flex aspect-square items-center justify-center rounded-lg p-1 hover:bg-sd-bubble-in-hover ${
                 selectedSticker?.id === sticker.id
-                  ? "ring-2 ring-green-500"
+                  ? "ring-2 ring-sd-primary"
                   : ""
               }`}
             >
@@ -634,7 +634,7 @@ function StickerTab({ onSendSticker }) {
           type="button"
           title={sticker.label}
           onClick={() => handleSelect(sticker)}
-          className="flex items-center justify-center rounded-lg p-1 hover:bg-[#2a2a2a]"
+          className="flex items-center justify-center rounded-lg p-1 hover:bg-sd-bubble-in-hover"
         >
           <img
             src={sticker.url}
@@ -652,7 +652,7 @@ function StickerTab({ onSendSticker }) {
       <section aria-label="Exchango Fun stickers" className="mb-6">
         {recentStickers.length > 0 && (
           <div className="mb-4">
-            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
               Recently used
             </h3>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -662,7 +662,7 @@ function StickerTab({ onSendSticker }) {
                   type="button"
                   title={sticker.label}
                   onClick={() => handleSelect(sticker)}
-                  className="shrink-0 rounded-lg p-1 hover:bg-[#2a2a2a]"
+                  className="shrink-0 rounded-lg p-1 hover:bg-sd-bubble-in-hover"
                 >
                   <img
                     src={sticker.url}
@@ -677,7 +677,7 @@ function StickerTab({ onSendSticker }) {
 
         {STICKER_PACKS.map((pack) => (
           <div key={pack.id} className="mb-4">
-            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
               {pack.label}
             </h3>
             {renderStickerGrid(pack.stickers)}
@@ -687,7 +687,7 @@ function StickerTab({ onSendSticker }) {
 
       <section
         aria-label="GIPHY Stickers"
-        className="border-t border-[#252525] pt-4"
+        className="border-t border-sd-border pt-4"
       >
         <GiphyStickerCollection onSendSticker={onSendSticker} />
       </section>
@@ -704,8 +704,8 @@ export default function MessagePicker({
   const [activeTab, setActiveTab] = useState("emoji");
 
   return (
-    <div className="shrink-0 border-t border-[#252525] bg-[#111111]">
-      <div className="flex items-center justify-between border-b border-[#252525] px-2">
+    <div className="sd-grad-panel shrink-0 border-t border-sd-border">
+      <div className="flex items-center justify-between border-b border-sd-border px-2">
         <div className="flex">
           {TABS.map((tab) => (
             <button
@@ -714,8 +714,8 @@ export default function MessagePicker({
               onClick={() => setActiveTab(tab.id)}
               className={`border-b-2 px-4 py-2 text-xs font-semibold ${
                 activeTab === tab.id
-                  ? "border-green-500 text-green-400"
-                  : "border-transparent text-gray-400 hover:text-white"
+                  ? "border-sd-primary bg-sd-card/60 text-sd-pink"
+                  : "border-transparent text-sd-muted hover:text-sd-text"
               }`}
             >
               {tab.label}
@@ -727,7 +727,7 @@ export default function MessagePicker({
           type="button"
           onClick={onClose}
           title="Close picker"
-          className="px-3 py-2 text-gray-400 hover:text-white"
+          className="px-3 py-2 text-sd-muted hover:text-sd-text"
         >
           ✕
         </button>

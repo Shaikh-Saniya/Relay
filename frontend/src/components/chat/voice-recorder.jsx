@@ -257,13 +257,13 @@ export default function VoiceRecorder({
           <span
             className={`h-2.5 w-2.5 rounded-full ${
               recordingState === "recording"
-                ? "animate-pulse bg-red-500"
+                ? "animate-pulse bg-sd-danger"
                 : recordingState === "paused"
-                  ? "bg-yellow-400"
-                  : "bg-gray-500"
+                  ? "bg-sd-warning"
+                  : "bg-sd-muted"
             }`}
           />
-          <span className="text-sm font-medium text-gray-200">
+          <span className="text-sm font-medium text-sd-text">
             {recordingState === "recording"
               ? "Recording"
               : recordingState === "paused"
@@ -272,7 +272,7 @@ export default function VoiceRecorder({
                   ? "Voice message preview"
                   : "Voice recorder"}
           </span>
-          <span className="font-mono text-sm text-gray-400">
+          <span className="font-mono text-sm text-sd-muted">
             {formatDuration(durationMs)}
           </span>
         </div>
@@ -281,7 +281,7 @@ export default function VoiceRecorder({
           type="button"
           onClick={onCancel}
           disabled={isUploading}
-          className="text-sm text-gray-400 hover:text-white disabled:opacity-50"
+          className="text-sm text-sd-muted hover:text-sd-text disabled:opacity-50"
         >
           Close
         </button>
@@ -291,7 +291,7 @@ export default function VoiceRecorder({
         <button
           type="button"
           onClick={startRecording}
-          className="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700"
+          className="w-full rounded-[13px] sd-grad-primary px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_22px_rgba(189,74,126,0.28)] transition-all hover:brightness-110 disabled:opacity-50"
         >
           Start recording
         </button>
@@ -304,7 +304,7 @@ export default function VoiceRecorder({
             <button
               type="button"
               onClick={pauseRecording}
-              className="rounded-lg bg-yellow-600 px-4 py-2 text-sm font-semibold text-white hover:bg-yellow-700"
+              className="rounded-[10px] sd-grad-violet px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(107,81,168,0.28)] hover:brightness-110"
             >
               Pause
             </button>
@@ -312,7 +312,7 @@ export default function VoiceRecorder({
             <button
               type="button"
               onClick={resumeRecording}
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+              className="rounded-lg sd-grad-primary px-4 py-2 text-sm font-semibold text-white hover:brightness-110"
             >
               Resume
             </button>
@@ -321,7 +321,7 @@ export default function VoiceRecorder({
           <button
             type="button"
             onClick={stopRecording}
-            className="rounded-lg bg-[#333333] px-4 py-2 text-sm font-semibold text-white hover:bg-[#444444]"
+            className="rounded-[10px] bg-sd-raised px-4 py-2 text-sm font-semibold text-sd-text hover:bg-sd-raised-hover"
           >
             Stop
           </button>
@@ -329,7 +329,7 @@ export default function VoiceRecorder({
           <button
             type="button"
             onClick={discardRecording}
-            className="rounded-lg border border-[#444444] px-4 py-2 text-sm text-gray-300 hover:bg-[#252525]"
+            className="rounded-lg border border-sd-border px-4 py-2 text-sm text-sd-muted hover:bg-sd-icon"
           >
             Discard
           </button>
@@ -344,7 +344,7 @@ export default function VoiceRecorder({
               type="button"
               onClick={sendRecording}
               disabled={isUploading || !recordedFile}
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+              className="rounded-lg sd-grad-primary px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               {isUploading ? "Sending..." : "Send voice message"}
             </button>
@@ -352,7 +352,7 @@ export default function VoiceRecorder({
               type="button"
               onClick={discardRecording}
               disabled={isUploading}
-              className="rounded-lg border border-[#444444] px-4 py-2 text-sm text-gray-300 hover:bg-[#252525] disabled:opacity-50"
+              className="rounded-lg border border-sd-border px-4 py-2 text-sm text-sd-muted hover:bg-sd-icon disabled:opacity-50"
             >
               Discard
             </button>
@@ -360,7 +360,7 @@ export default function VoiceRecorder({
         </>
       )}
 
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      {error && <p className="text-sm text-sd-danger">{error}</p>}
     </div>
   );
 }

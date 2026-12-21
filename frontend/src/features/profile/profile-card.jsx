@@ -1,7 +1,13 @@
-
 "use client";
 
 import { useRef, useState } from "react";
+
+import { Avatar } from "@/components/ui/avatar";
+import { Btn } from "@/components/ui/btn";
+import { Icon } from "@/components/ui/icons";
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function ProfileCard({
   profile,
@@ -23,13 +29,15 @@ export default function ProfileCard({
 
     setError("");
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    if (!ALLOWED_TYPES.includes(file.type)) {
       setError("Only JPG, PNG and WebP images are allowed.");
+      event.target.value = "";
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_FILE_SIZE) {
       setError("Image must be smaller than 5 MB.");
+      event.target.value = "";
       return;
     }
 
@@ -62,9 +70,7 @@ export default function ProfileCard({
         inputRef.current.value = "";
       }
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Unable to upload photo."
-      );
+      setError(err.response?.data?.message || "Unable to upload photo.");
     }
   };
 
@@ -82,117 +88,157 @@ export default function ProfileCard({
     }
   };
 
+  const avatarSource = preview || profile.avatar?.url;
+
   return (
-    <section className="w-full max-w-xl rounded-2xl border border-gray-800 bg-[#202c33] p-6">
-
-      <div className="flex items-center gap-5">
-
-        {/* Clickable Profile Picture */}
-        <div className="text-center">
-          <button
-            type="button"
-            title="Change profile picture"
-            onClick={() => inputRef.current?.click()}
-            disabled={isUpdating}
-            className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-[#075e54] text-4xl font-semibold text-white ring-2 ring-transparent transition hover:ring-[#25D366] disabled:opacity-50"
-          >
-            {preview || profile.avatar?.url ? (
-              <img
-                src={preview || profile.avatar.url}
-                alt="Profile"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              profile.name?.charAt(0)?.toUpperCase()
-            )}
-          </button>
-
-          <p className="mt-2 text-xs text-[#25D366]">
-            Change photo
-          </p>
-
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleFileChange}
-            className="hidden"
-          />
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-[24px] border border-sd-border sd-grad-card">
+        <div
+          aria-hidden="true"
+          className="h-28 w-full bg-[linear-gradient(120deg,#4d3158_0%,#7a3560_45%,#4b357a_100%)]"
+        >
+          <div className="h-full w-full bg-[radial-gradient(520px_180px_at_85%_-10%,rgba(240,166,198,0.45),transparent_65%)]" />
         </div>
 
-        {/* Profile Information */}
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold text-white">
-            {profile.name}
-          </h2>
+        <div className="relative px-6 pb-6">
+          <div className="-mt-14 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="relative w-fit">
+                <button
+                  type="button"
+                  title="Change profile picture"
+                  onClick={() => inputRef.current?.click()}
+                  disabled={isUpdating}
+                  className="sd-grad-ring group relative flex h-28 w-28 items-center justify-center rounded-full p-[3px] disabled:opacity-50"
+                >
+                  <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border-[3px] border-sd-panel bg-sd-icon">
+                    {avatarSource ? (
+                      <img
+                        src={avatarSource}
+                        alt={profile.name || "Profile"}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-4xl font-semibold text-white">
+                        {profile.name?.charAt(0)?.toUpperCase() || "U"}
+                      </span>
+                    )}
+                    <span className="absolute inset-0 flex items-center justify-center bg-[#15111f]/70 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                      <Icon name="image" size={24} />
+                    </span>
+                  </span>
+                </button>
 
-          <p className="mt-1 text-sm text-gray-400">
-            @{profile.username}
+                <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-sd-panel sd-grad-primary text-white shadow-lg">
+                  <Icon name="plus" size={15} />
+                </span>
+
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+
+              <div className="min-w-0 pb-1">
+                <h2 className="truncate text-2xl font-semibold text-sd-text">
+                  {profile.name}
+                </h2>
+                <p className="mt-0.5 text-sm text-sd-pink">
+                  @{profile.username}
+                </p>
+                <p className="mt-2 max-w-lg text-sm leading-relaxed text-sd-muted">
+                  {profile.about || "Available"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2 pb-1">
+              <Btn variant="primary" size="sm" onClick={onEdit}>
+                <Icon name="edit" size={15} />
+                Edit profile
+              </Btn>
+              {profile.avatar?.url && (
+                <Btn
+                  variant="outline"
+                  size="sm"
+                  onClick={onDeleteAvatar}
+                  disabled={isUpdating}
+                >
+                  Remove photo
+                </Btn>
+              )}
+            </div>
+          </div>
+
+          <p className="mt-4 text-[11px] text-sd-faint">
+            Click your photo to pick a new one · JPG, PNG or WebP up to 5 MB
           </p>
 
-          <p className="mt-3 text-sm text-gray-200">
+          {selectedFile && (
+            <div className="mt-4 rounded-[16px] border border-sd-border bg-sd-panel p-4">
+              <p className="mb-3 text-sm text-sd-muted">
+                Selected:{" "}
+                <span className="text-sd-text">{selectedFile.name}</span>
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                <Btn
+                  variant="primary"
+                  size="sm"
+                  onClick={handleUpload}
+                  disabled={isUpdating}
+                >
+                  {isUpdating ? "Uploading…" : "Upload photo"}
+                </Btn>
+                <Btn
+                  variant="ghost"
+                  size="sm"
+                  onClick={cancelSelection}
+                  disabled={isUpdating}
+                >
+                  Cancel
+                </Btn>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <p className="mt-3 rounded-[12px] border border-sd-danger/35 bg-sd-danger/10 px-3.5 py-2.5 text-sm text-[#f7a3b7]">
+              {error}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-[18px] border border-sd-border bg-sd-panel/80 p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sd-faint">
+            Name
+          </p>
+          <p className="mt-1.5 truncate text-sm font-medium text-sd-text">
+            {profile.name}
+          </p>
+        </div>
+        <div className="rounded-[18px] border border-sd-border bg-sd-panel/80 p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sd-faint">
+            Username
+          </p>
+          <p className="mt-1.5 truncate text-sm font-medium text-sd-pink">
+            @{profile.username}
+          </p>
+        </div>
+        <div className="rounded-[18px] border border-sd-border bg-sd-panel/80 p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sd-faint">
+            About
+          </p>
+          <p className="mt-1.5 truncate text-sm font-medium text-sd-text">
             {profile.about || "Available"}
           </p>
         </div>
-      </div>
-
-      {/* Image Upload Controls - Same Card */}
-      {selectedFile && (
-        <div className="mt-5 border-t border-gray-700 pt-4">
-          <p className="mb-3 text-sm text-gray-300">
-            Selected: {selectedFile.name}
-          </p>
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={handleUpload}
-              disabled={isUpdating}
-              className="rounded-lg bg-[#00a884] px-5 py-2 text-sm font-semibold text-white hover:bg-[#008f72] disabled:opacity-50"
-            >
-              {isUpdating ? "Uploading..." : "Upload Photo"}
-            </button>
-
-            <button
-              type="button"
-              onClick={cancelSelection}
-              disabled={isUpdating}
-              className="rounded-lg border border-gray-600 px-5 py-2 text-sm text-white hover:bg-gray-700"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <p className="mt-3 text-sm text-red-400">
-          {error}
-        </p>
-      )}
-
-      {/* Profile Actions */}
-      <div className="mt-6 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="rounded-lg bg-[#00a884] px-5 py-2 text-sm font-semibold text-white hover:bg-[#008f72]"
-        >
-          Edit Profile
-        </button>
-
-        {profile.avatar?.url && (
-          <button
-            type="button"
-            onClick={onDeleteAvatar}
-            disabled={isUpdating}
-            className="rounded-lg border border-red-500 px-5 py-2 text-sm text-red-400 hover:bg-red-950 disabled:opacity-50"
-          >
-            Remove Photo
-          </button>
-        )}
-      </div>
-
-    </section>
+      </section>
+    </div>
   );
 }

@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { contactService } from "@/features/contacts/contact.service";
 import { useAuthStore } from "@/stores/auth.store";
-import { chatService } from "@/features/chat/chat.service";
 
+import { AppShell, PageHeader } from "@/components/layout/shell";
 import { SearchInput } from "@/components/ui/search";
 import { Btn } from "@/components/ui/btn";
-import { Avatar } from "@/components/ui/avatar";
 import { ListRow } from "@/components/ui/list-row";
 import { Modal } from "@/components/ui/modal";
 import { ToastProvider, useToast } from "@/components/ui/toast";
+import { Icon } from "@/components/ui/icons";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -21,7 +21,7 @@ export default function ContactsPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const currentUserId = getId(user);
-  const { toast, setProviderRef } = useToast();
+  const { toast } = useToast();
 
   const [contacts, setContacts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,32 +32,22 @@ export default function ContactsPage() {
   const [addError, setAddError] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
-  useEffect(() => {
-    setProviderRef({ add: (o) => toast(o) });
-  }, [toast]);
-
-  useEffect(() => {
-    let active = true;
-
-    contactService
-      .getContacts()
-      .then((items) => {
-        if (!active) return;
-        setContacts(items);
-        setError("");
-      })
-      .catch((e) => {
-        if (!active) return;
-        setError(e.response?.data?.message || "Unable to load contacts");
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const items = await contactService.getContacts();
+      setContacts(items);
+      setError("");
+    } catch (e) {
+      setError(e.response?.data?.message || "Unable to load contacts");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const filtered = contacts.filter((c) => {
     const q = query.trim().toLowerCase();
@@ -104,9 +94,7 @@ export default function ContactsPage() {
   const handleMessage = (contact) => {
     const id = getId(contact);
     const existing = (user?.conversations || []).find(
-      (c) =>
-        !c.isGroup &&
-        c.participants.some((p) => getId(p) === id)
+      (c) => !c.isGroup && c.participants.some((p) => getId(p) === id)
     );
     if (existing) {
       router.push(`/chat?conversation=${getId(existing)}`);
@@ -117,84 +105,137 @@ export default function ContactsPage() {
 
   return (
     <ToastProvider>
-      <div className="flex h-screen overflow-hidden bg-sd-bg text-sd-text">
-        <aside className="hidden shrink-0 flex-col items-center justify-between border-r border-[#30274a] bg-sd-rail py-5 gap-2 md:flex" style={{ width: 64 }}>
-          <div className="flex flex-col items-center gap-4">
-            <button title="Chats" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">☰</button>
-            <button title="Calls" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">☎</button>
-            <button title="Status" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">◉</button>
-            <button title="Groups" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">👥</button>
-            <button title="Contacts" className="flex h-11 w-11 items-center justify-center rounded-full bg-sd-raised text-sd-pink">📇</button>
-          </div>
-          <button
-            onClick={() => router.push("/profile")}
-            title="Profile"
-            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-sd-raised text-lg font-semibold hover:border-sd-violet"
-          >
-            {user?.avatar?.url ? (
-              <img src={user.avatar.url} alt="Profile" className="h-full w-full object-cover" />
-            ) : (
-              user?.name?.charAt(0).toUpperCase()
-            )}
-          </button>
-        </aside>
+      <AppShell active="contacts" user={user}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PageHeader
+            title="Contacts"
+            subtitle={`${contacts.length} contact${contacts.length === 1 ? "" : "s"} in your circle`}
+            actions={
+              <Btn variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+                <Icon name="plus" size={15} />
+                Add contact
+              </Btn>
+            }
+          />
 
-        <main className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-[#30274a] px-5 bg-sd-rail">
-            <h1 className="text-xl font-semibold font-display">Contacts</h1>
-            <Btn asChild variant="primary" size="sm" onClick={() => setAddOpen(true)}>
-              <button>Add contact</button>
-            </Btn>
-          </header>
-
-          <div className="flex-1 min-w-0 overflow-y-auto p-6">
-            {isLoading ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-sd-muted">Loading contacts…</div>
-            ) : error ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2">
-                <p className="text-sd-danger">{error}</p>
-                <Btn variant="outline" size="sm" onClick={load}>Retry</Btn>
-              </div>
-            ) : (
-              <>
-                <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search contacts" />
-                {filtered.length === 0 && (
-                  <div className="mt-6 flex h-full flex-col items-center justify-center gap-2 text-sd-muted">
-                    <p>No contacts found.</p>
-                    <Btn variant="outline" size="sm" onClick={() => setAddOpen(true)}>Add your first contact</Btn>
+          <div className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-4xl px-5 py-6">
+              <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-5 sd-grad-card">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+                />
+                <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="font-display text-2xl tracking-[0.03em] text-sd-text">
+                      Your people, one tap away
+                    </h2>
+                    <p className="mt-1 max-w-md text-sm text-sd-muted">
+                      Search your contacts or start a new conversation with an
+                      email address.
+                    </p>
                   </div>
-                )}
-                {filtered.length > 0 && (
-                  <div className="mt-4 space-y-1">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-primary text-white shadow-[0_10px_26px_rgba(189,74,126,0.32)]">
+                    <Icon name="contacts" size={22} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 max-w-md">
+                <SearchInput
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search contacts"
+                />
+              </div>
+
+              <div className="mt-5">
+                {isLoading ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-border bg-sd-panel/60 px-6 py-16 text-sd-muted">
+                    <div className="h-8 w-8 animate-pulse rounded-full sd-grad-primary" />
+                    <p className="text-sm">Loading contacts…</p>
+                  </div>
+                ) : error ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-danger/30 bg-sd-danger/5 px-6 py-16 text-center">
+                    <p className="text-sm text-sd-danger">{error}</p>
+                    <Btn variant="outline" size="sm" onClick={load}>
+                      Retry
+                    </Btn>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-dashed border-sd-border px-6 py-16 text-center text-sd-muted">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
+                      <Icon name="contacts" size={22} />
+                    </span>
+                    <p className="text-sm">
+                      {query.trim()
+                        ? "No contacts match your search."
+                        : "No contacts yet."}
+                    </p>
+                    {!query.trim() && (
+                      <Btn
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAddOpen(true)}
+                      >
+                        Add your first contact
+                      </Btn>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
                     {filtered.map((contact) => (
                       <ListRow
                         key={getId(contact)}
                         avatar={contact.avatar?.url}
                         name={contact.name || "Unknown User"}
-                        preview={contact.email || contact.username || "No email"}
-                        active={false}
+                        preview={
+                          contact.email || contact.username || "No email"
+                        }
                         onSelect={() => handleMessage(contact)}
-                        onMenu={() => {}}
                       >
-                        <div className="flex gap-2">
-                          <Btn asChild variant="secondary" size="sm" onClick={() => handleMessage(contact)}>
-                            <button>Message</button>
+                        <div className="flex shrink-0 gap-2">
+                          <Btn
+                            variant="secondary"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleMessage(contact);
+                            }}
+                          >
+                            Message
                           </Btn>
-                          <Btn asChild variant="danger" size="sm" onClick={() => handleRemove(getId(contact))}>
-                            <button>Remove</button>
+                          <Btn
+                            variant="danger"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemove(getId(contact));
+                            }}
+                          >
+                            Remove
                           </Btn>
                         </div>
                       </ListRow>
                     ))}
                   </div>
                 )}
-              </>
-            )}
+              </div>
+            </div>
           </div>
+        </div>
 
-          <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add contact">
-            <form onSubmit={handleAdd} className="space-y-3">
-              <label className="block text-xs text-sd-muted">Email address</label>
+        <Modal
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          title="Add contact"
+          className="max-w-md"
+        >
+          <form onSubmit={handleAdd} className="space-y-4">
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                Email address
+              </label>
               <input
                 type="email"
                 value={email}
@@ -203,19 +244,22 @@ export default function ContactsPage() {
                   setAddError("");
                 }}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-[#30274a] bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
+                autoFocus
+                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
               />
-              {addError && <p className="text-xs text-sd-danger">{addError}</p>}
-              <div className="flex justify-end gap-2">
-                <Btn variant="ghost" size="sm" onClick={() => setAddOpen(false)}>Cancel</Btn>
-                <Btn type="submit" variant="primary" size="sm" disabled={isAdding}>
-                  {isAdding ? "Adding…" : "Add"}
-                </Btn>
-              </div>
-            </form>
-          </Modal>
-        </main>
-      </div>
+            </div>
+            {addError && <p className="text-xs text-sd-danger">{addError}</p>}
+            <div className="flex justify-end gap-2">
+              <Btn variant="ghost" size="sm" onClick={() => setAddOpen(false)}>
+                Cancel
+              </Btn>
+              <Btn type="submit" variant="primary" size="sm" disabled={isAdding}>
+                {isAdding ? "Adding…" : "Add contact"}
+              </Btn>
+            </div>
+          </form>
+        </Modal>
+      </AppShell>
     </ToastProvider>
   );
 }

@@ -1,12 +1,14 @@
-
 "use client";
 
 import { useRef, useState } from "react";
 
-export default function AvatarUpload({
-  onUpload,
-  isUpdating
-}) {
+import { Btn } from "@/components/ui/btn";
+import { Icon } from "@/components/ui/icons";
+
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+export default function AvatarUpload({ onUpload, isUpdating }) {
   const inputRef = useRef(null);
   const [preview, setPreview] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
@@ -21,19 +23,13 @@ export default function AvatarUpload({
 
     if (!file) return;
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
+    if (!ALLOWED_TYPES.includes(file.type)) {
       setError("Select a JPG, PNG or WebP image");
       event.target.value = "";
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_FILE_SIZE) {
       setError("Image size must not exceed 5 MB");
       event.target.value = "";
       return;
@@ -61,48 +57,63 @@ export default function AvatarUpload({
         inputRef.current.value = "";
       }
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Image upload failed"
-      );
+      setError(err.response?.data?.message || "Image upload failed");
     }
   };
 
   return (
-    <section className="w-full max-w-xl rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
-      <h2 className="mb-4 text-lg font-semibold">
-        Profile Picture
-      </h2>
+    <section className="sd-grad-card w-full max-w-xl rounded-[20px] border border-sd-border p-6">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="sd-grad-primary flex h-10 w-10 items-center justify-center rounded-[13px] text-white">
+          <Icon name="image" size={18} />
+        </span>
+        <div>
+          <h2 className="text-lg font-semibold text-sd-text">
+            Profile Picture
+          </h2>
+          <p className="text-xs text-sd-muted">JPG, PNG or WebP up to 5 MB</p>
+        </div>
+      </div>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={handleFileChange}
-        className="block w-full text-sm"
-      />
-
-      {preview && (
-        <img
-          src={preview}
-          alt="Selected profile preview"
-          className="mt-4 h-24 w-24 rounded-full object-cover"
+      <label className="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[16px] border border-dashed border-sd-border bg-sd-input/60 px-4 py-6 text-center transition-colors hover:border-sd-primary">
+        {preview ? (
+          <img
+            src={preview}
+            alt="Selected profile preview"
+            className="h-24 w-24 rounded-full border-2 border-sd-primary object-cover"
+          />
+        ) : (
+          <span className="sd-grad-avatar flex h-16 w-16 items-center justify-center rounded-full text-white">
+            <Icon name="plus" size={24} />
+          </span>
+        )}
+        <span className="text-sm text-sd-muted">
+          {selectedFile ? selectedFile.name : "Choose an image to upload"}
+        </span>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleFileChange}
+          className="sr-only"
         />
-      )}
+      </label>
 
       {error && (
-        <p className="mt-3 text-sm text-red-500">
-          {error}
-        </p>
+        <p className="mt-3 text-sm text-sd-danger">{error}</p>
       )}
 
-      <button
-        type="button"
-        onClick={handleUpload}
-        disabled={!selectedFile || isUpdating}
-        className="mt-4 rounded-lg bg-purple-600 px-5 py-2 text-white hover:bg-purple-700 disabled:opacity-50"
-      >
-        {isUpdating ? "Uploading..." : "Upload Photo"}
-      </button>
+      <div className="mt-4 flex justify-end">
+        <Btn
+          type="button"
+          variant="primary"
+          size="sm"
+          onClick={handleUpload}
+          disabled={!selectedFile || isUpdating}
+        >
+          {isUpdating ? "Uploading…" : "Upload photo"}
+        </Btn>
+      </div>
     </section>
   );
 }

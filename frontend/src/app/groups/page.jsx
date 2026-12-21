@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { chatService } from "@/features/chat/chat.service";
 import { searchUserByEmail } from "@/features/users/user.service";
 import { useAuthStore } from "@/stores/auth.store";
 
+import { AppShell, PageHeader } from "@/components/layout/shell";
 import { SearchInput } from "@/components/ui/search";
 import { Btn } from "@/components/ui/btn";
-import { Avatar } from "@/components/ui/avatar";
 import { ListRow } from "@/components/ui/list-row";
 import { Modal } from "@/components/ui/modal";
 import { ToastProvider, useToast } from "@/components/ui/toast";
+import { Icon } from "@/components/ui/icons";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -20,8 +21,7 @@ const getId = (value) =>
 export default function GroupsPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const currentUserId = getId(user);
-  const { toast, setProviderRef } = useToast();
+  const { toast } = useToast();
 
   const [groups, setGroups] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -33,11 +33,7 @@ export default function GroupsPage() {
   const [createError, setCreateError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
 
-  useEffect(() => {
-    setProviderRef({ add: (o) => toast(o) });
-  }, [toast]);
-
-  const refresh = async () => {
+  const load = useCallback(async () => {
     setIsLoading(true);
     try {
       const conversations = await chatService.getConversations();
@@ -48,30 +44,11 @@ export default function GroupsPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    let active = true;
-
-    chatService
-      .getConversations()
-      .then((conversations) => {
-        if (!active) return;
-        setGroups(conversations.filter((c) => Boolean(c.isGroup)));
-        setError("");
-      })
-      .catch((e) => {
-        if (!active) return;
-        setError(e.response?.data?.message || "Unable to load groups");
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    load();
+  }, [load]);
 
   const filtered = groups.filter((g) => {
     const q = query.trim().toLowerCase();
@@ -86,7 +63,7 @@ export default function GroupsPage() {
     setCreateError("");
     const emails = memberEmails
       .split(/[,;\s]+/)
-      .map((e) => e.trim())
+      .map((value) => value.trim())
       .filter(Boolean);
 
     if (!groupName.trim()) {
@@ -100,23 +77,36 @@ export default function GroupsPage() {
 
     try {
       setIsCreating(true);
-      // Resolve emails to user IDs via search
       const memberIds = [];
-      for (const email of emails) {
+      for (const memberEmail of emails) {
         try {
-          const res = await searchUserByEmail(email);
-          if (res.user) memberIds.push(getId(res.user));
+          const res = await searchUserByEmail(memberEmail);
+          if (res.user && getId(res.user) !== getId(user)) {
+            memberIds.push(getId(res.user));
+          }
         } catch {
           // skip unresolved emails
         }
       }
 
-      const group = await chatService.createGroupConversation(groupName, memberIds);
+      const uniqueIds = [...new Set(memberIds)];
+      if (uniqueIds.length === 0) {
+        setCreateError("None of those emails matched an Exchango user");
+        return;
+      }
+
+      const group = await chatService.createGroupConversation(
+        groupName,
+        uniqueIds
+      );
       setGroupName("");
       setMemberEmails("");
       setCreateOpen(false);
-      await refresh();
-      toast({ title: "Group created", description: group.groupName || group.name });
+      await load();
+      toast({
+        title: "Group created",
+        description: group.groupName || group.name || groupName,
+      });
       router.push(`/chat?conversation=${getId(group)}`);
     } catch (err) {
       setCreateError(err.response?.data?.message || "Unable to create group");
@@ -125,107 +115,164 @@ export default function GroupsPage() {
     }
   };
 
-  const handleOpen = (group) => {
-    router.push(`/chat?conversation=${getId(group)}`);
-  };
-
   return (
     <ToastProvider>
-      <div className="flex h-screen overflow-hidden bg-sd-bg text-sd-text">
-        <aside className="hidden shrink-0 flex-col items-center justify-between border-r border-[#30274a] bg-sd-rail py-5 gap-2 md:flex" style={{ width: 64 }}>
-          <div className="flex flex-col items-center gap-4">
-            <button title="Chats" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">☰</button>
-            <button title="Calls" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">☎</button>
-            <button title="Status" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">◉</button>
-            <button title="Groups" className="flex h-11 w-11 items-center justify-center rounded-full bg-sd-raised text-sd-pink">👥</button>
-            <button title="Contacts" className="flex h-11 w-11 items-center justify-center rounded-full text-sd-muted hover:bg-[#221b31] hover:text-sd-text">📇</button>
-          </div>
-          <button
-            onClick={() => router.push("/profile")}
-            title="Profile"
-            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#444444] bg-sd-raised text-lg font-semibold hover:border-sd-violet"
-          >
-            {user?.avatar?.url ? (
-              <img src={user.avatar.url} alt="Profile" className="h-full w-full object-cover" />
-            ) : (
-              user?.name?.charAt(0).toUpperCase()
-            )}
-          </button>
-        </aside>
+      <AppShell active="groups" user={user}>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <PageHeader
+            title="My Groups"
+            subtitle={`${groups.length} group${groups.length === 1 ? "" : "s"}`}
+            actions={
+              <Btn variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+                <Icon name="plus" size={15} />
+                Create group
+              </Btn>
+            }
+          />
 
-        <main className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-[#30274a] px-5 bg-sd-rail">
-            <h1 className="text-xl font-semibold font-display">My Groups</h1>
-            <Btn asChild variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-              <button>Create group</button>
-            </Btn>
-          </header>
-
-          <div className="flex-1 min-w-0 overflow-y-auto p-6">
-            {isLoading ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 text-sd-muted">Loading groups…</div>
-            ) : error ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2">
-                <p className="text-sd-danger">{error}</p>
-                <Btn variant="outline" size="sm" onClick={load}>Retry</Btn>
-              </div>
-            ) : (
-              <>
-                <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search groups" />
-                {filtered.length === 0 && (
-                  <div className="mt-6 flex h-full flex-col items-center justify-center gap-2 text-sd-muted">
-                    <p>No groups found.</p>
-                    <Btn variant="outline" size="sm" onClick={() => setCreateOpen(true)}>Create your first group</Btn>
+          <div className="min-w-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-4xl px-5 py-6">
+              <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-5 sd-grad-card">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#6b51a8]/30 blur-3xl"
+                />
+                <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="font-display text-2xl tracking-[0.03em] text-sd-text">
+                      Better together
+                    </h2>
+                    <p className="mt-1 max-w-md text-sm text-sd-muted">
+                      Gather your people into a group and keep every plan in
+                      one thread.
+                    </p>
                   </div>
-                )}
-                {filtered.length > 0 && (
-                  <div className="mt-4 space-y-1">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-violet text-white shadow-[0_10px_26px_rgba(107,81,168,0.35)]">
+                    <Icon name="groups" size={22} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 max-w-md">
+                <SearchInput
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search groups"
+                />
+              </div>
+
+              <div className="mt-5">
+                {isLoading ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-border bg-sd-panel/60 px-6 py-16 text-sd-muted">
+                    <div className="h-8 w-8 animate-pulse rounded-full sd-grad-violet" />
+                    <p className="text-sm">Loading groups…</p>
+                  </div>
+                ) : error ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-danger/30 bg-sd-danger/5 px-6 py-16 text-center">
+                    <p className="text-sm text-sd-danger">{error}</p>
+                    <Btn variant="outline" size="sm" onClick={load}>
+                      Retry
+                    </Btn>
+                  </div>
+                ) : filtered.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-dashed border-sd-border px-6 py-16 text-center text-sd-muted">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
+                      <Icon name="groups" size={22} />
+                    </span>
+                    <p className="text-sm">
+                      {query.trim()
+                        ? "No groups match your search."
+                        : "No groups yet."}
+                    </p>
+                    {!query.trim() && (
+                      <Btn
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCreateOpen(true)}
+                      >
+                        Create your first group
+                      </Btn>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
                     {filtered.map((group) => (
                       <ListRow
                         key={getId(group)}
                         avatar={group.groupImage}
                         name={group.groupName || "Unnamed Group"}
-                        preview={group.lastMessage?.text || `${(group.participants || []).length} members`}
-                        time={group.updatedAt ? new Date(group.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
+                        preview={
+                          group.lastMessage
+                            ? group.lastMessage.text ||
+                              "Shared an attachment"
+                            : `${(group.participants || []).length} members`
+                        }
+                        time={
+                          group.updatedAt
+                            ? new Date(group.updatedAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : ""
+                        }
                         unread={group.unreadCount || 0}
-                        active={false}
-                        onSelect={() => handleOpen(group)}
+                        onSelect={() =>
+                          router.push(`/chat?conversation=${getId(group)}`)
+                        }
                       />
                     ))}
                   </div>
                 )}
-              </>
-            )}
+              </div>
+            </div>
           </div>
+        </div>
 
-          <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="New Group">
-            <form onSubmit={handleCreate} className="space-y-3">
-              <label className="block text-xs text-sd-muted">Group name</label>
+        <Modal
+          open={createOpen}
+          onClose={() => setCreateOpen(false)}
+          title="New Group"
+          className="max-w-md"
+        >
+          <form onSubmit={handleCreate} className="space-y-4">
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                Group name
+              </label>
               <input
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder="Rooftop Crew"
                 maxLength={100}
-                className="w-full rounded-lg border border-[#30274a] bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
+                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
               />
-              <label className="block text-xs text-sd-muted mt-2">Member emails (comma separated)</label>
+            </div>
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                Member emails
+              </label>
               <input
                 value={memberEmails}
                 onChange={(e) => setMemberEmails(e.target.value)}
                 placeholder="lucia@example.com, raul@example.com"
-                className="w-full rounded-lg border border-[#30274a] bg-sd-input px-3 py-2 text-sm text-sd-text outline-none focus:border-sd-primary"
+                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
               />
-              {createError && <p className="text-xs text-sd-danger">{createError}</p>}
-              <div className="flex justify-end gap-2">
-                <Btn variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>Cancel</Btn>
-                <Btn type="submit" variant="primary" size="sm" disabled={isCreating}>
-                  {isCreating ? "Creating…" : "Create group"}
-                </Btn>
-              </div>
-            </form>
-          </Modal>
-        </main>
-      </div>
+              <p className="mt-1.5 text-[11px] text-sd-faint">
+                Separate multiple emails with commas or spaces.
+              </p>
+            </div>
+            {createError && <p className="text-xs text-sd-danger">{createError}</p>}
+            <div className="flex justify-end gap-2">
+              <Btn variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Btn>
+              <Btn type="submit" variant="primary" size="sm" disabled={isCreating}>
+                {isCreating ? "Creating…" : "Create group"}
+              </Btn>
+            </div>
+          </form>
+        </Modal>
+      </AppShell>
     </ToastProvider>
   );
 }

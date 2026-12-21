@@ -1,10 +1,15 @@
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/auth.store";
+import { Icon } from "@/components/ui/icons";
+
+const inputClass =
+  "w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary focus:bg-[#2c2342]";
+
+const labelClass = "mb-2 block text-xs font-semibold text-sd-muted";
 
 export default function AuthForm({ mode }) {
   const router = useRouter();
@@ -16,6 +21,7 @@ export default function AuthForm({ mode }) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,7 +53,7 @@ export default function AuthForm({ mode }) {
     } catch (error) {
       setError(
         error.response?.data?.message ||
-        "Something went wrong. Please try again."
+          "Something went wrong. Please try again."
       );
     } finally {
       setLoading(false);
@@ -55,16 +61,15 @@ export default function AuthForm({ mode }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-
+    <form onSubmit={handleSubmit} className="space-y-4">
       {isRegister && (
-        <>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label htmlFor="auth-name" className={labelClass}>
               Full Name
             </label>
-
             <input
+              id="auth-name"
               type="text"
               placeholder="Enter your name"
               value={name}
@@ -72,16 +77,17 @@ export default function AuthForm({ mode }) {
               required
               minLength={2}
               maxLength={60}
-              className="w-full rounded-lg border border-[#30274a] bg-sd-input p-3 outline-none text-sd-text focus:border-sd-primary"
+              autoComplete="name"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-sd-text">
+            <label htmlFor="auth-username" className={labelClass}>
               Username
             </label>
-
             <input
+              id="auth-username"
               type="text"
               placeholder="Choose a username"
               value={username}
@@ -90,47 +96,74 @@ export default function AuthForm({ mode }) {
               minLength={3}
               maxLength={30}
               pattern="[a-zA-Z0-9_]+"
-              className="w-full rounded-lg border border-[#30274a] bg-sd-input p-3 outline-none text-sd-text focus:border-sd-primary"
+              autoComplete="username"
+              className={inputClass}
             />
           </div>
-        </>
+        </div>
       )}
 
       <div>
-        <label className="mb-2 block text-sm font-medium">
+        <label htmlFor="auth-email" className={labelClass}>
           Email Address
         </label>
-
         <input
+          id="auth-email"
           type="email"
-          placeholder="Enter your email"
+          placeholder="you@example.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
           maxLength={254}
-          className="w-full rounded-lg border border-[#30274a] p-3 outline-none focus:border-sd-primary"
+          autoComplete="email"
+          className={inputClass}
         />
       </div>
 
       <div>
-        <label className="mb-2 block text-sm font-medium">
+        <label htmlFor="auth-password" className={labelClass}>
           Password
         </label>
-
-        <input
-          type="password"
-          placeholder="Enter your password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-          minLength={isRegister ? 8 : 1}
-          maxLength={128}
-          className="w-full rounded-lg border border-[#30274a] p-3 outline-none focus:border-sd-primary"
-        />
+        <div className="relative">
+          <input
+            id="auth-password"
+            type={showPassword ? "text" : "password"}
+            placeholder="Enter your password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            minLength={isRegister ? 8 : 1}
+            maxLength={128}
+            autoComplete={isRegister ? "new-password" : "current-password"}
+            className={`${inputClass} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            title={showPassword ? "Hide password" : "Show password"}
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-sd-muted transition-colors hover:text-sd-pink"
+          >
+            <Icon
+              name={showPassword ? "eyeOff" : "eye"}
+              size={18}
+              className="pointer-events-none"
+            />
+          </button>
+        </div>
+        {isRegister && (
+          <p className="mt-1.5 text-[11px] text-sd-faint">
+            Use at least 8 characters.
+          </p>
+        )}
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+        <p
+          role="alert"
+          className="rounded-[12px] border border-sd-danger/35 bg-sd-danger/10 px-3.5 py-2.5 text-sm text-[#f7a3b7]"
+        >
           {error}
         </p>
       )}
@@ -138,30 +171,27 @@ export default function AuthForm({ mode }) {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-sd-primary p-3 font-semibold text-white transition hover:bg-sd-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+        className="sd-grad-primary mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-[13px] text-sm font-semibold text-white shadow-[0_10px_26px_rgba(189,74,126,0.3)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading
           ? "Please wait..."
           : isRegister
             ? "Create Account"
             : "Login"}
+        {!loading && <span aria-hidden="true">→</span>}
       </button>
 
-      <p className="text-center text-sm text-gray-600">
+      <p className="pt-1 text-center text-sm text-sd-muted">
         {isRegister
           ? "Already have an account?"
-          : "Don't have an account?"}
-
-        {" "}
-
+          : "Don't have an account?"}{" "}
         <Link
           href={isRegister ? "/login" : "/register"}
-          className="font-semibold text-green-700 hover:underline"
+          className="font-semibold text-sd-pink transition-colors hover:text-[#f7bdd6] hover:underline"
         >
           {isRegister ? "Login" : "Register"}
         </Link>
       </p>
-
     </form>
   );
 }
