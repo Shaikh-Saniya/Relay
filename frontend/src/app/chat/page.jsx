@@ -5,8 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import MessageAttachment from "@/components/chat/message-attachment";
-import VoiceRecorder from "@/components/chat/voice-recorder";
-import ReactionPicker from "@/components/chat/reaction-picker";
 import MessagePicker, {
   pushRecentSticker
 } from "@/components/chat/message-picker";
@@ -14,19 +12,28 @@ import MessageSearch from "@/components/chat/message-search";
 import ScheduleMessageDialog from "@/components/chat/schedule-message-dialog";
 import ScheduledMessagesModal from "@/components/chat/scheduled-messages-modal";
 import BroadcastModal from "@/components/chat/broadcast-modal";
-import NotificationPanel from "@/components/notifications/notification-panel";
 import StatusList from "@/components/status/status-list";
 import StatusViewer from "@/components/status/status-viewer";
 import StatusCreator from "@/components/status/status-creator";
 import WallpaperPicker from "@/components/chat/wallpaper-picker";
 import { IconRail } from "@/components/ui/icon-rail";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
+import { Btn } from "@/components/ui/btn";
+import { SearchInput } from "@/components/ui/search";
+import { MessageBubble } from "@/components/chat/message-bubble";
+import { Composer } from "@/components/chat/composer";
 import { useAuthStore } from "@/stores/auth.store";
 import { useWallpaperStore } from "@/stores/wallpaper.store";
 import { useWallpaperStyle } from "@/lib/use-wallpaper-style";
 import { chatService } from "@/features/chat/chat.service";
 import { searchUserByEmail } from "@/features/users/user.service";
 import { statusService } from "@/features/status/status.service";
+import { useProfileStore } from "@/stores/profile.store";
+import { ToastProvider, useToast } from "@/components/ui/toast";
+import EditProfileForm from "@/components/profile/edit-profile-form";
+import WallpaperSettings from "@/components/settings/wallpaper-settings";
+import { Avatar } from "@/components/ui/avatar";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -122,6 +129,8 @@ export default function ChatPage() {
   const [showNewContact, setShowNewContact] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [showGroupDetails, setShowGroupDetails] = useState(false);
+  const [showProfilePanel, setShowProfilePanel] = useState(false);
+  const [showSettingsPanel, setShowSettingsPanel] = useState(false);
 
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
@@ -939,9 +948,7 @@ export default function ChatPage() {
 
     let active = true;
 
-    setMessages([]);
     previousMessageIdsRef.current = new Set();
-    setHasNewMessages(false);
     isAtBottomRef.current = true;
     shouldScrollToBottomRef.current = true;
     setIsLoadingMessages(true);
@@ -949,35 +956,25 @@ export default function ChatPage() {
     setShowPinnedMessages(false);
     setPinnedMessagesError("");
     setOpenMessageMenuId(null);
-    setPinnedMessages([]);
-    loadPinnedMessages(selectedConversationId);
 
     socketRef.current?.emit("conversation:join", selectedConversationId);
 
-    chatService
-      .getMessages(selectedConversationId)
-      .then((items) => {
+    // Load messages and pinned messages in parallel for faster initial render.
+    Promise.all([
+      chatService.getMessages(selectedConversationId),
+      chatService.getPinnedMessages(selectedConversationId)
+    ])
+      .then(([items, pinned]) => {
         if (!active) return;
 
         setIsLoadingMessages(false);
         shouldScrollToBottomRef.current = items.length > 0;
 
-        setMessages((current) => {
-          const merged = new Map(
-            items.map((item) => [getId(item), item])
-          );
-
-          current.forEach((item) => {
-            if (!merged.has(getId(item))) {
-              merged.set(getId(item), item);
-            }
-          });
-
-          return [...merged.values()].sort(
-            (first, second) =>
-              new Date(first.createdAt) - new Date(second.createdAt)
-          );
-        });
+        setMessages(items.sort(
+          (first, second) =>
+            new Date(first.createdAt) - new Date(second.createdAt)
+        ));
+        setPinnedMessages(Array.isArray(pinned) ? pinned : []);
 
         const hasUnreadIncoming = items.some((item) =>
           isUnreadForCurrentUser(item, currentUserId)
@@ -1082,7 +1079,7 @@ export default function ChatPage() {
     return () => {
       active = false;
     };
-  }, [selectedConversationId, loadPinnedMessages]);
+  }, [selectedConversationId]);
 
   // Scroll behavior
   useEffect(() => {
@@ -1137,6 +1134,39 @@ export default function ChatPage() {
     setSearchError("");
     setShowNewContact(true);
     setShowCreateGroup(false);
+  };
+
+  const openProfilePanel = () => {
+    setShowProfilePanel(true);
+    setShowSettingsPanel(false);
+  };
+
+  const closeProfilePanel = () => {
+    setShowProfilePanel(false);
+  };
+
+  const openSettingsPanel = () => {
+    setShowSettingsPanel(true);
+    setShowProfilePanel(false);
+  };
+
+  const closeSettingsPanel = () => {
+    setShowSettingsPanel(false);
+  };
+
+  const closeRightPanel = () => {
+    setShowProfilePanel(false);
+    setShowSettingsPanel(false);
+  };
+
+  const { toast } = useToast();
+  const updateProfile = useProfileStore((state) => state.updateProfile);
+  const isProfileUpdating = useProfileStore((state) => state.isUpdating);
+
+  const handleProfileSave = async (data) => {
+    await updateProfile(data);
+    closeProfilePanel();
+    toast({ title: "Saved", description: "Profile updated." });
   };
 
   const handleBackToChats = () => {
@@ -2196,6 +2226,26 @@ export default function ChatPage() {
     openConversationById(conversationId);
   };
 
+  // Open a conversation when arriving from a notification on another page.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams(window.location.search);
+    const conversationId = params.get("conversation");
+    if (!conversationId) return;
+
+    openConversationById(conversationId);
+
+    params.delete("conversation");
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // --------------------------------
   // STATUS UPDATES
   // --------------------------------
@@ -2859,8 +2909,10 @@ export default function ChatPage() {
   if (isLoading || !user) {
     return (
       <main className="sd-page-bg flex min-h-screen flex-col items-center justify-center gap-3 text-sd-text">
-        <div className="sd-grad-avatar h-11 w-11 animate-pulse rounded-full" />
-        <p className="text-sm text-sd-muted">Checking your session…</p>
+        <GlassSurface variant="regular" className="flex flex-col items-center justify-center gap-3 rounded-[26px] p-6">
+          <div className="sd-grad-avatar h-11 w-11 animate-pulse rounded-full" />
+          <p className="text-sm text-sd-muted">Checking your session…</p>
+        </GlassSurface>
       </main>
     );
   }
@@ -2871,10 +2923,13 @@ export default function ChatPage() {
 
   return (
     <main className="relative flex h-screen overflow-hidden bg-sd-bg text-sd-text">
-      {/* LEFT NAVIGATION - shared SUNDOWN icon rail (64px) */}
+      {/* LEFT NAVIGATION - shared SUNDOWN icon rail */}
       <IconRail
         active="chats"
         user={user}
+        onProfile={openProfilePanel}
+        socket={socketInstance}
+        onOpenConversation={handleOpenConversationFromNotification}
         onItem={(key) => {
           if (key === "status") {
             openStatuses();
@@ -2882,6 +2937,14 @@ export default function ChatPage() {
           }
           if (key === "chats") {
             setActiveConversationFilter("all");
+          }
+          if (key === "profile") {
+            openProfilePanel();
+            return false;
+          }
+          if (key === "settings") {
+            openSettingsPanel();
+            return false;
           }
           return undefined;
         }}
@@ -2892,9 +2955,9 @@ export default function ChatPage() {
         <aside
           className={`${
             selectedConversation ? "hidden md:flex" : "flex"
-          } w-full min-w-0 shrink-0 flex-col border-r border-sd-border sd-grad-panel md:w-[360px] md:min-w-[280px] md:max-w-[420px]`}
+          } w-full min-w-0 shrink-0 flex-col border-r border-sd-border/60 sd-grad-panel md:w-[360px] md:min-w-[280px] md:max-w-[420px]`}
         >
-          <header className="sd-grad-header flex h-[70px] shrink-0 items-center justify-between gap-2 border-b border-sd-border px-5">
+          <header className="flex h-[70px] shrink-0 items-center justify-between gap-2 border-b border-sd-border/60 px-5 backdrop-blur-sm">
             {showNewContact ? (
               <div className="flex items-center gap-3">
                 <button
@@ -2933,13 +2996,6 @@ export default function ChatPage() {
                 <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">Chats</h1>
 
                 <div className="flex items-center gap-1">
-                  <NotificationPanel
-                    socket={socketInstance}
-                    onOpenConversation={
-                      handleOpenConversationFromNotification
-                    }
-                  />
-
                   <button
                     onClick={() => setShowMessageSearch(true)}
                     title="Search messages"
@@ -2981,13 +3037,13 @@ export default function ChatPage() {
           </header>
 
           {!showNewContact && !showCreateGroup && !showMessageSearch && (
-            <div className="shrink-0 border-b border-sd-border p-3">
+            <div className="shrink-0 border-b border-sd-border/60 p-3 backdrop-blur-sm">
               <div className="mb-2 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setShowScheduledMessages(true)}
                   title="View scheduled messages"
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text min-h-[44px]"
                 >
                   <Icon name="calendar" size={14} />
                   Scheduled
@@ -2997,25 +3053,22 @@ export default function ChatPage() {
                   type="button"
                   onClick={() => setShowBroadcastModal(true)}
                   title="Send a broadcast message"
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-sd-icon px-2 py-2 text-[11px] font-medium text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text min-h-[44px]"
                 >
                   <Icon name="megaphone" size={14} />
                   Broadcast
                 </button>
               </div>
 
-              <input
-                type="search"
+              <SearchInput
                 value={conversationSearchQuery}
                 onChange={(event) =>
                   setConversationSearchQuery(event.target.value)
                 }
                 placeholder="Search conversations"
-                aria-label="Search conversations"
-                className="mb-2.5 w-full rounded-[13px] border border-transparent bg-sd-icon px-3.5 py-2.5 text-xs text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary focus:bg-sd-input"
               />
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="inline-flex rounded-full border border-sd-border/60 sd-grad-panel p-1 backdrop-blur-sm">
                 {CONVERSATION_FILTERS.map((filter) => {
                   const isActive = activeConversationFilter === filter.id;
 
@@ -3023,12 +3076,13 @@ export default function ChatPage() {
                     <button
                       key={filter.id}
                       type="button"
-                      aria-pressed={isActive}
+                      role="tab"
+                      aria-selected={isActive}
                       onClick={() => setActiveConversationFilter(filter.id)}
-                      className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                      className={`rounded-md px-3 py-1 text-[11px] font-medium transition-all ${
                         isActive
-                          ? "sd-grad-primary text-white"
-                          : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
+                          ? "sd-grad-active text-sd-pink shadow-[inset_0_0_0_1px_rgba(240,166,198,0.12)]"
+                          : "text-sd-muted hover:text-sd-text hover:bg-sd-raised-hover"
                       }`}
                     >
                       {filter.label}
@@ -3042,7 +3096,8 @@ export default function ChatPage() {
           {/* NEW CONTACT */}
           {showNewContact && (
             <div className="flex-1 overflow-y-auto p-5">
-              <form onSubmit={handleSearchUser}>
+              <GlassSurface variant="regular" className="rounded-[22px] p-5">
+                <form onSubmit={handleSearchUser}>
                 <label
                   htmlFor="contact-email"
                   className="mb-2 block text-sm text-sd-muted"
@@ -3111,13 +3166,15 @@ export default function ChatPage() {
                   </button>
                 </div>
               )}
+              </GlassSurface>
             </div>
           )}
 
           {/* CREATE GROUP */}
           {showCreateGroup && (
             <div className="flex-1 overflow-y-auto p-5">
-              <form onSubmit={handleCreateGroup} className="space-y-4">
+              <GlassSurface variant="regular" className="rounded-[22px] p-5">
+                <form onSubmit={handleCreateGroup} className="space-y-4">
                 <div>
                   <label className="mb-2 block text-sm text-sd-muted">
                     Group name
@@ -3237,6 +3294,7 @@ export default function ChatPage() {
                   {isCreatingGroup ? "Creating group..." : "Create Group"}
                 </button>
               </form>
+              </GlassSurface>
             </div>
           )}
 
@@ -3255,25 +3313,34 @@ export default function ChatPage() {
           ) : (
           /* CONVERSATION LIST */
           !showNewContact && !showCreateGroup && (
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto sd-fade-edges">
               {isLoadingConversations ? (
-                <p className="p-5 text-sm text-sd-muted">
-                  Loading conversations...
-                </p>
+                <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-sd-border bg-sd-panel/60 px-6 py-16 text-sd-muted">
+                  <div className="h-8 w-8 animate-pulse rounded-full sd-grad-primary" />
+                  <p className="text-sm">Loading conversations…</p>
+                </div>
               ) : conversationError ? (
                 <p className="p-5 text-sm text-sd-danger">
                   {conversationError}
                 </p>
               ) : conversations.length === 0 ? (
-                <div className="p-5 text-center text-sm text-sd-muted">
-                  No conversations yet
+                <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-dashed border-sd-border px-6 py-16 text-center text-sd-muted">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
+                    <Icon name="chats" size={22} />
+                  </span>
+                  <p className="text-sm">No conversations yet</p>
                 </div>
               ) : activeConversations.length === 0 &&
                 archivedConversations.length === 0 ? (
-                <div className="p-5 text-center text-sm text-sd-muted">
-                  {conversationSearchQuery.trim()
-                    ? "No conversations match your search"
-                    : "No conversations match this filter"}
+                <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-dashed border-sd-border px-6 py-16 text-center text-sd-muted">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
+                    <Icon name="search" size={22} />
+                  </span>
+                  <p className="text-sm">
+                    {conversationSearchQuery.trim()
+                      ? "No conversations match your search"
+                      : "No conversations match this filter"}
+                  </p>
                 </div>
               ) : (
                 <>
@@ -3318,7 +3385,7 @@ export default function ChatPage() {
           {selectedConversation ? (
             <>
               {/* CHAT HEADER */}
-              <header className="sd-grad-header flex h-[70px] shrink-0 items-center gap-3 border-b border-sd-border px-5">
+              <header className="flex h-[70px] shrink-0 items-center gap-3 border-b border-sd-border/60 px-5 backdrop-blur-md sd-grad-panel">
                 <button
                   onClick={() => handleSelectConversation(null)}
                   title="Back to chats"
@@ -4432,127 +4499,41 @@ export default function ChatPage() {
                 />
               )}
 
-              {/* VOICE RECORDER */}
-              {showVoiceRecorder ? (
-                <div className="shrink-0 border-t border-sd-border bg-sd-rail p-4">
-                  <VoiceRecorder
-                    isUploading={isUploadingMedia}
-                    onSend={handleUploadMedia}
-                    onCancel={() => setShowVoiceRecorder(false)}
-                  />
-                </div>
-              ) : (
-                /* MESSAGE INPUT */
-                <form
-                  onSubmit={handleSendMessage}
-                  className="sd-grad-panel flex shrink-0 items-center gap-2.5 border-t border-sd-border p-3.5 sm:p-4"
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf,.doc,.docx,.txt"
-                    className="hidden"
-                    onChange={handleFileSelection}
-                  />
-
-                  {!editingMessageId && (
-                    <>
-                      <button
-                        type="button"
-                        title="Emoji, GIFs and stickers"
-                        onClick={() => setShowPicker((current) => !current)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
-                      >
-                        <Icon name="emoji" size={19} />
-                      </button>
-
-                      <button
-                        type="button"
-                        title="Attach file"
-                        disabled={isUploadingMedia}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
-                      >
-                        <Icon name="attach" size={18} />
-                      </button>
-
-                      <button
-                        type="button"
-                        title="Record voice message"
-                        disabled={isUploadingMedia}
-                        onClick={() => setShowVoiceRecorder(true)}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
-                      >
-                        <Icon name="mic" size={18} />
-                      </button>
-                    </>
-                  )}
-
-                  <input
-                    ref={messageInputRef}
-                    value={messageText}
-                    onChange={handleTextChange}
-                    placeholder={
-                      editingMessageId ? "Edit message" : "Type a message"
-                    }
-                    maxLength={5000}
-                    className="min-w-0 flex-1 rounded-[14px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
-                  />
-
-                  {!editingMessageId && (
-                    <button
-                      type="button"
-                      title="Schedule this message"
-                      disabled={
-                        !messageText.trim() ||
-                        isSending ||
-                        isUploadingMedia
-                      }
-                      onClick={() => {
-                        setMessageError("");
-                        setShowPicker(false);
-                        setShowScheduleDialog(true);
-                      }}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text disabled:opacity-50"
-                    >
-                      <Icon name="calendar" size={18} />
-                    </button>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={
-                      !messageText.trim() ||
-                      isSending ||
-                      isSavingEdit ||
-                      isUploadingMedia
-                    }
-                    className="sd-grad-primary flex h-11 shrink-0 items-center gap-2 rounded-[13px] px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(189,74,126,0.28)] hover:brightness-110 disabled:opacity-50"
-                  >
-                    {editingMessageId
-                      ? isSavingEdit
-                        ? "Saving..."
-                        : "Save"
-                      : isSending
-                        ? "Sending..."
-                        : "Send"}
-                  </button>
-                </form>
-              )}
-
-              {isUploadingMedia && (
-                <p className="border-t border-sd-border bg-sd-rail px-4 py-2 text-xs text-sd-muted">
-                  Uploading media...
-                </p>
-              )}
+              <Composer
+                currentUserId={currentUserId}
+                messageText={messageText}
+                setMessageText={setMessageText}
+                editingMessageId={editingMessageId}
+                isUploadingMedia={isUploadingMedia}
+                isSending={isSending}
+                isSavingEdit={isSavingEdit}
+                handleTextChange={handleTextChange}
+                handleSendMessage={handleSendMessage}
+                handleFileSelection={handleFileSelection}
+                handleCancelReply={handleCancelReply}
+                handleCancelEdit={handleCancelEdit}
+                isEmojiOpen={showPicker}
+                setIsEmojiOpen={setShowPicker}
+                showVoiceRecorder={showVoiceRecorder}
+                setShowVoiceRecorder={setShowVoiceRecorder}
+                showScheduleDialog={showScheduleDialog}
+                setShowScheduleDialog={setShowScheduleDialog}
+                replyTarget={replyTarget}
+                fileInputRef={fileInputRef}
+                messageInputRef={messageInputRef}
+                handleInsertEmoji={handleInsertEmoji}
+                handleSendPickerMedia={handleSendPickerMedia}
+                onToggleVoiceRecorder={() => setShowVoiceRecorder(true)}
+                onSendVoiceFile={handleUploadMedia}
+              />
             </>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-              <div className="sd-grad-primary mb-5 flex h-24 w-24 items-center justify-center rounded-[28px] text-white shadow-[0_18px_44px_rgba(189,74,126,0.35)]">
+              <GlassSurface variant="regular" className="flex h-24 w-24 items-center justify-center rounded-[28px] text-white shadow-[0_18px_44px_rgba(255,138,122,0.35)]">
                 <Icon name="chats" size={44} />
-              </div>
+              </GlassSurface>
 
-              <h2 className="font-display text-3xl tracking-[0.04em] text-sd-text">
+              <h2 className="mt-6 font-display text-3xl tracking-[0.04em] text-sd-text">
                 Welcome to Exchango
               </h2>
 
@@ -4563,6 +4544,48 @@ export default function ChatPage() {
           )}
         </section>
       </section>
+
+      {/* RIGHT SIDE PANELS - Profile & Settings */}
+      {showProfilePanel || showSettingsPanel ? (
+        <div
+          onClick={closeRightPanel}
+          className="absolute inset-0 z-50 flex items-start justify-end bg-[#0b0810cc]/40 backdrop-blur-sm"
+        >
+          <ToastProvider>
+            <GlassSurface
+              variant="regular"
+              className="relative h-screen w-full max-w-[420px] overflow-y-auto border-l border-sd-border/60 p-6 sm:p-8 bg-sd-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="font-display text-xl tracking-[0.03em] text-sd-text">
+                  {showProfilePanel ? "Profile" : "Settings"}
+                </h2>
+                <button
+                  onClick={closeRightPanel}
+                  title="Close panel"
+                  aria-label="Close panel"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+
+              {showProfilePanel && (
+                <EditProfileForm
+                  profile={user}
+                  onSave={handleProfileSave}
+                  onCancel={closeProfilePanel}
+                  isUpdating={isProfileUpdating}
+                  compact
+                />
+              )}
+
+              {showSettingsPanel && <WallpaperSettings />}
+            </GlassSurface>
+          </ToastProvider>
+        </div>
+      ) : null}
 
       {/* STATUS UPDATES */}
       {showStatuses && (

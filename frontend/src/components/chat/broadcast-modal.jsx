@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { chatService } from "@/features/chat/chat.service";
 import { contactService } from "@/features/contacts/contact.service";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -365,8 +366,9 @@ export default function BroadcastModal({
     : [];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
+    <GlassSurface
+      variant="regular"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={() => {
         if (!isSending) onClose();
       }}
@@ -376,7 +378,7 @@ export default function BroadcastModal({
         aria-modal="true"
         aria-label="Broadcast message"
         onClick={(event) => event.stopPropagation()}
-        className="sd-grad-panel flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-4">
           <div>
@@ -784,6 +786,6 @@ export default function BroadcastModal({
           </div>
         </form>
       </div>
-    </div>
+    </GlassSurface>
   );
 }

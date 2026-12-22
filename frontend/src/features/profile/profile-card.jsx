@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Btn } from "@/components/ui/btn";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -92,7 +93,7 @@ export default function ProfileCard({
 
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-[24px] border border-sd-border sd-grad-card">
+      <GlassSurface variant="regular" className="relative overflow-hidden rounded-[24px] border border-sd-border/60 p-6 sd-grad-card backdrop-blur-sm">
         <div
           aria-hidden="true"
           className="h-28 w-full bg-[linear-gradient(120deg,#4d3158_0%,#7a3560_45%,#4b357a_100%)]"
@@ -109,7 +110,7 @@ export default function ProfileCard({
                   title="Change profile picture"
                   onClick={() => inputRef.current?.click()}
                   disabled={isUpdating}
-                  className="sd-grad-ring group relative flex h-28 w-28 items-center justify-center rounded-full p-[3px] disabled:opacity-50"
+                  className="sd-grad-ring group relative flex h-28 w-28 items-center justify-center rounded-full p-[3px] disabled:opacity-50 min-h-[44px] min-w-[44px]"
                 >
                   <span className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border-[3px] border-sd-panel bg-sd-icon">
                     {avatarSource ? (
@@ -129,7 +130,7 @@ export default function ProfileCard({
                   </span>
                 </button>
 
-                <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-sd-panel sd-grad-primary text-white shadow-lg">
+                <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-sd-panel sd-grad-primary text-[var(--on-accent)] shadow-lg">
                   <Icon name="plus" size={15} />
                 </span>
 
@@ -211,7 +212,7 @@ export default function ProfileCard({
             </p>
           )}
         </div>
-      </section>
+      </GlassSurface>
 
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-[18px] border border-sd-border bg-sd-panel/80 p-4">

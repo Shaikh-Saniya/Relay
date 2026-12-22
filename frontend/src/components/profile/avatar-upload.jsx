@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { Btn } from "@/components/ui/btn";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -62,9 +63,9 @@ export default function AvatarUpload({ onUpload, isUpdating }) {
   };
 
   return (
-    <section className="sd-grad-card w-full max-w-xl rounded-[20px] border border-sd-border p-6">
+    <GlassSurface variant="regular" className="w-full max-w-xl rounded-[20px] border border-sd-border/60 p-6 backdrop-blur-sm">
       <div className="mb-4 flex items-center gap-3">
-        <span className="sd-grad-primary flex h-10 w-10 items-center justify-center rounded-[13px] text-white">
+        <span className="sd-grad-primary flex h-10 w-10 items-center justify-center rounded-[13px] text-[var(--on-accent)]">
           <Icon name="image" size={18} />
         </span>
         <div>
@@ -114,6 +115,6 @@ export default function AvatarUpload({ onUpload, isUpdating }) {
           {isUpdating ? "Uploading…" : "Upload photo"}
         </Btn>
       </div>
-    </section>
+    </GlassSurface>
   );
 }

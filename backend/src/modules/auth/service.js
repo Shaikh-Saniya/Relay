@@ -73,6 +73,7 @@ const createAuthResult = (user) => {
     name: user.name,
     username: user.username,
     email: user.email,
+    phone: user.phone || "",
     avatar: user.avatar,
     about: user.about,
     theme: user.theme

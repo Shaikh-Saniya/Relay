@@ -13,15 +13,8 @@ export const profileService = {
   },
 
   uploadAvatar: async (formData) => {
-    const response = await apiClient.post(
-      "/users/me/avatar",
-      formData,
-      {
-        headers: {
-          "Content-Type": undefined
-        }
-      }
-    );
+    // Let the browser/axios set the multipart Content-Type with boundary.
+    const response = await apiClient.post("/users/me/avatar", formData);
 
     return response.data;
   },

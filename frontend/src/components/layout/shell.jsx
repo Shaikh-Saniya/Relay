@@ -18,7 +18,7 @@ export const AppShell = ({
       className={`sd-page-bg flex h-screen overflow-hidden text-sd-text ${className}`}
     >
       <IconRail active={active} user={user} onProfile={onProfile} />
-      <main className="flex min-w-0 flex-1">{children}</main>
+      <main className="flex min-w-0 flex-1 overflow-hidden">{children}</main>
     </div>
   );
 };
@@ -31,7 +31,7 @@ export const ChatShell = ({ children, active = "chats", user, onProfile }) => (
 
 export const PageHeader = ({ title, subtitle, actions, className = "" }) => (
   <header
-    className={`sd-grad-header flex min-h-[70px] shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-3 ${className}`}
+    className={`flex min-h-[70px] shrink-0 items-center justify-between gap-3 border-b border-sd-border/60 px-5 py-3 ${className}`}
   >
     <div className="min-w-0">
       <h1 className="truncate text-2xl font-display leading-tight tracking-[0.04em] text-sd-text">

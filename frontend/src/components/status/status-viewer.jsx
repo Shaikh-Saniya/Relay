@@ -6,6 +6,7 @@ import { statusService } from "@/features/status/status.service";
 import { Avatar } from "@/components/ui/avatar";
 import { Btn } from "@/components/ui/btn";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 import StatusProgress from "./status-progress";
 
 const STATUS_DURATION_MS = 5000;
@@ -50,12 +51,10 @@ export default function StatusViewer({
   const status = statusList[safeIndex];
   const statusId = status?._id;
 
-  // Keep the count synchronized with the status data.
   useEffect(() => {
     setViewerCount(status?.viewers?.length || 0);
   }, [statusId, status?.viewers?.length]);
 
-  // Fetch the latest viewer count when opening your own status.
   useEffect(() => {
     if (!statusId || !group?.isMine) return;
 
@@ -98,7 +97,6 @@ export default function StatusViewer({
     setProgress(0);
   }, [safeIndex]);
 
-  // Progress timer for the current status.
   useEffect(() => {
     if (!statusId) return;
 
@@ -126,7 +124,6 @@ export default function StatusViewer({
     };
   }, [statusId, goToNext]);
 
-  // Record a view once per status for contacts' statuses.
   useEffect(() => {
     if (!status || group?.isMine) return;
     if (recordedViewIdsRef.current.has(status._id)) return;
@@ -194,6 +191,7 @@ export default function StatusViewer({
   if (!status) return null;
 
   const owner = group.user || {};
+  const isMedia = status.type === "image" || status.type === "video";
 
   return (
     <div
@@ -207,7 +205,10 @@ export default function StatusViewer({
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(800px_500px_at_50%_0%,rgba(107,81,168,0.18),transparent_65%)]"
       />
 
-      <div className="relative z-10 shrink-0 px-4 pt-4 sm:px-6">
+      <GlassSurface
+        variant={isMedia ? "clear" : "regular"}
+        className="shrink-0 px-4 pt-4 sm:px-6"
+      >
         <StatusProgress
           total={statusList.length}
           currentIndex={safeIndex}
@@ -238,7 +239,7 @@ export default function StatusViewer({
                   type="button"
                   onClick={onAddStatus}
                   title="Add another status"
-                  className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                  className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20 min-h-[44px]"
                 >
                   <Icon name="plus" size={14} />
                   <span className="hidden sm:inline">Add</span>
@@ -249,7 +250,7 @@ export default function StatusViewer({
                 type="button"
                 onClick={handleToggleViewers}
                 title="Viewers"
-                className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                className="flex items-center gap-1.5 rounded-[10px] bg-white/10 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-white/20 min-h-[44px]"
               >
                 <Icon name="eye" size={14} />
                 {viewerCount}
@@ -260,7 +261,7 @@ export default function StatusViewer({
                 onClick={handleDelete}
                 disabled={isDeleting}
                 title="Delete status"
-                className="flex items-center gap-1.5 rounded-[10px] border border-sd-danger/40 bg-sd-danger/15 px-3 py-2 text-xs font-medium text-[#f7a3b7] transition-colors hover:bg-sd-danger/25 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-[10px] border border-sd-danger/40 bg-sd-danger/15 px-3 py-2 text-xs font-medium text-[#f7a3b7] transition-colors hover:bg-sd-danger/25 disabled:opacity-50 min-h-[44px]"
               >
                 <Icon name="logout" size={14} />
                 <span className="hidden sm:inline">
@@ -274,12 +275,12 @@ export default function StatusViewer({
             type="button"
             onClick={onClose}
             aria-label="Close viewer"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 min-h-[44px] min-w-[44px]"
           >
             <Icon name="close" size={17} />
           </button>
         </div>
-      </div>
+      </GlassSurface>
 
       <div className="relative z-10 flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 sm:p-8">
         <button
@@ -310,6 +311,7 @@ export default function StatusViewer({
             controls
             autoPlay
             className="max-h-full max-w-full rounded-[18px] shadow-2xl"
+            aria-label="Video"
           />
         )}
 
@@ -331,7 +333,7 @@ export default function StatusViewer({
       </div>
 
       {showViewers && (
-        <div className="absolute bottom-0 left-0 right-0 z-20 max-h-[45vh] overflow-y-auto rounded-t-[22px] border-t border-sd-border sd-grad-panel p-4 shadow-2xl sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px] sm:rounded-[20px] sm:border">
+        <GlassSurface variant="regular" className="absolute bottom-0 left-0 right-0 z-20 max-h-[45vh] overflow-y-auto rounded-t-[22px] border-t border-sd-border p-4 shadow-2xl sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px] sm:rounded-[20px] sm:border">
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
               <Icon name="eye" size={15} className="text-sd-pink" />
@@ -342,7 +344,7 @@ export default function StatusViewer({
               type="button"
               onClick={() => setShowViewers(false)}
               aria-label="Close viewers"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-sd-icon text-sd-muted hover:text-sd-text"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:text-sd-text min-h-[44px] min-w-[44px]"
             >
               <Icon name="close" size={14} />
             </button>
@@ -361,7 +363,7 @@ export default function StatusViewer({
               {viewers.map((viewer) => (
                 <div
                   key={viewer.user?._id || viewer._id}
-                  className="flex items-center gap-3"
+                  className="flex items-center gap-3 min-h-[44px]"
                 >
                   <Avatar
                     src={viewer.user?.avatar?.url}
@@ -383,7 +385,7 @@ export default function StatusViewer({
               ))}
             </div>
           )}
-        </div>
+        </GlassSurface>
       )}
     </div>
   );

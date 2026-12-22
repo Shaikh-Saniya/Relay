@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GlassSurface } from "@/components/ui/glass-surface";
 import AuthForm from "@/components/auth/auth-form";
 
 export default function RegisterPage() {
@@ -10,10 +11,10 @@ export default function RegisterPage() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-[#bd4a7e]/20 blur-[110px]"
+        className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-[#ff8a7a]/20 blur-[110px]"
       />
 
-      <div className="relative grid w-full max-w-[980px] overflow-hidden rounded-[26px] border border-sd-border bg-sd-panel shadow-[0_30px_90px_rgba(8,5,14,0.6)] lg:grid-cols-[1.1fr_0.9fr]">
+      <GlassSurface variant="regular" className="grid w-full max-w-[980px] overflow-hidden rounded-[26px] border border-sd-border/60 p-4 shadow-[0_30px_90px_rgba(8,5,14,0.6)] lg:grid-cols-[1.1fr_0.9fr]">
         <section className="order-2 p-7 sm:p-10 lg:order-1">
           <div className="mb-8">
             <Link
@@ -36,7 +37,7 @@ export default function RegisterPage() {
           <AuthForm mode="register" />
         </section>
 
-        <aside className="sd-grad-violet relative order-1 hidden flex-col justify-between p-8 lg:order-2 lg:flex">
+        <GlassSurface variant="regular" className="sd-grad-violet relative order-1 hidden flex-col justify-between p-8 lg:order-2 lg:flex">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_300px_at_80%_0%,rgba(240,166,198,0.22),transparent_60%)]"
@@ -80,8 +81,8 @@ export default function RegisterPage() {
             <span className="h-1.5 w-1.5 rounded-full bg-white/80" />
             No noise. Just your people.
           </div>
-        </aside>
-      </div>
+        </GlassSurface>
+      </GlassSurface>
     </main>
   );
 }

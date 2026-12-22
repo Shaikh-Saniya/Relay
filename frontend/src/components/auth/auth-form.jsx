@@ -7,7 +7,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { Icon } from "@/components/ui/icons";
 
 const inputClass =
-  "w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary focus:bg-[#2c2342]";
+  "w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary";
 
 const labelClass = "mb-2 block text-xs font-semibold text-sd-muted";
 
@@ -143,7 +143,7 @@ export default function AuthForm({ mode }) {
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
             title={showPassword ? "Hide password" : "Show password"}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-sd-muted transition-colors hover:text-sd-pink"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-sd-muted transition-colors hover:text-sd-pink min-h-[44px] min-w-[44px]"
           >
             <Icon
               name={showPassword ? "eyeOff" : "eye"}
@@ -171,7 +171,7 @@ export default function AuthForm({ mode }) {
       <button
         type="submit"
         disabled={loading}
-        className="sd-grad-primary mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-[13px] text-sm font-semibold text-white shadow-[0_10px_26px_rgba(189,74,126,0.3)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+        className="sd-grad-primary mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-[13px] text-sm font-semibold text-[var(--on-accent)] shadow-[0_10px_26px_rgba(255,138,122,0.3)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px]"
       >
         {loading
           ? "Please wait..."

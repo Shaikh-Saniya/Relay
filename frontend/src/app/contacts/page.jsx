@@ -13,6 +13,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Modal } from "@/components/ui/modal";
 import { ToastProvider, useToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -120,10 +121,10 @@ export default function ContactsPage() {
 
           <div className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-4xl px-5 py-6">
-              <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-5 sd-grad-card">
+              <GlassSurface variant="regular" className="relative overflow-hidden rounded-[22px] border border-sd-border/60 p-5 sd-grad-card">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#ff8a7a]/25 blur-3xl"
                 />
                 <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -135,11 +136,11 @@ export default function ContactsPage() {
                       email address.
                     </p>
                   </div>
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-primary text-white shadow-[0_10px_26px_rgba(189,74,126,0.32)]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-primary text-[var(--on-accent)] shadow-[0_10px_26px_rgba(255,138,122,0.32)]">
                     <Icon name="contacts" size={22} />
                   </div>
                 </div>
-              </div>
+              </GlassSurface>
 
               <div className="mt-5 max-w-md">
                 <SearchInput
@@ -223,42 +224,42 @@ export default function ContactsPage() {
               </div>
             </div>
           </div>
-        </div>
 
-        <Modal
-          open={addOpen}
-          onClose={() => setAddOpen(false)}
-          title="Add contact"
-          className="max-w-md"
-        >
-          <form onSubmit={handleAdd} className="space-y-4">
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-sd-muted">
-                Email address
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setAddError("");
-                }}
-                placeholder="you@example.com"
-                autoFocus
-                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
-              />
-            </div>
-            {addError && <p className="text-xs text-sd-danger">{addError}</p>}
-            <div className="flex justify-end gap-2">
-              <Btn variant="ghost" size="sm" onClick={() => setAddOpen(false)}>
-                Cancel
-              </Btn>
-              <Btn type="submit" variant="primary" size="sm" disabled={isAdding}>
-                {isAdding ? "Adding…" : "Add contact"}
-              </Btn>
-            </div>
-          </form>
-        </Modal>
+          <Modal
+            open={addOpen}
+            onClose={() => setAddOpen(false)}
+            title="Add contact"
+            className="max-w-md"
+          >
+            <form onSubmit={handleAdd} className="space-y-4">
+              <div>
+                <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                  Email address
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setAddError("");
+                  }}
+                  placeholder="you@example.com"
+                  autoFocus
+                  className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
+                />
+              </div>
+              {addError && <p className="text-xs text-sd-danger">{addError}</p>}
+              <div className="flex justify-end gap-2">
+                <Btn variant="ghost" size="sm" onClick={() => setAddOpen(false)}>
+                  Cancel
+                </Btn>
+                <Btn type="submit" variant="primary" size="sm" disabled={isAdding}>
+                  {isAdding ? "Adding…" : "Add contact"}
+                </Btn>
+              </div>
+            </form>
+          </Modal>
+        </div>
       </AppShell>
     </ToastProvider>
   );

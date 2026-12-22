@@ -17,7 +17,7 @@ const formatDuration = (seconds) => {
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
 };
 
-export default function VoiceMessage({ url }) {
+export default function VoiceMessage({ url, isMine = false }) {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -99,6 +99,18 @@ export default function VoiceMessage({ url }) {
 
   const activeBars = Math.round(progress * BAR_HEIGHTS.length);
 
+  // Outgoing voice uses bubble-out gradient, incoming uses bubble-in surface
+  const bubbleBg = isMine
+    ? "sd-grad-bubble-out"
+    : "bg-sd-bubble-in text-sd-text";
+  const playButtonBg = isMine
+    ? "bg-[var(--on-accent)] text-[var(--accent)]"
+    : "bg-white text-[#6d4fc0]";
+  const barColor = isMine ? "bg-[var(--on-accent)]" : "bg-white";
+  const barInactive = isMine ? "bg-[var(--on-accent)]/45" : "bg-white/45";
+  const textColor = isMine ? "text-[var(--on-accent)]" : "text-white/80";
+  const textMuted = isMine ? "text-[var(--on-accent)]/80" : "text-white/80";
+
   return (
     <div className="flex w-[232px] max-w-full flex-col sm:w-[272px]">
       <div className="flex items-center gap-3">
@@ -107,7 +119,7 @@ export default function VoiceMessage({ url }) {
           onClick={handleToggle}
           title={isPlaying ? "Pause voice message" : "Play voice message"}
           aria-label={isPlaying ? "Pause voice message" : "Play voice message"}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#6d4fc0] shadow-[0_4px_12px_rgba(32,16,64,0.28)] transition-transform hover:scale-[1.04] active:scale-95"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-[0_4px_12px_rgba(32,16,64,0.28)] transition-transform hover:scale-[1.04] active:scale-95 ${playButtonBg}`}
         >
           {isPlaying ? (
             <svg
@@ -147,14 +159,14 @@ export default function VoiceMessage({ url }) {
               aria-hidden="true"
               style={{ height: `${height}%` }}
               className={`min-w-[2px] flex-1 rounded-full transition-colors ${
-                index < activeBars ? "bg-white" : "bg-white/45"
+                index < activeBars ? barColor : barInactive
               }`}
             />
           ))}
         </button>
       </div>
 
-      <div className="mt-1 flex items-center pl-[52px] text-[10px] font-medium tracking-wide text-white/80">
+      <div className={`mt-1 flex items-center pl-[52px] text-[10px] font-medium tracking-wide ${textColor}`}>
         <span>{error ? error : duration > 0 ? formatDuration(duration) : "--:--"}</span>
       </div>
 

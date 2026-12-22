@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { chatService } from "@/features/chat/chat.service";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const pad = (value) => String(value).padStart(2, "0");
 
@@ -141,8 +142,9 @@ export default function ScheduleMessageDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
+    <GlassSurface
+      variant="regular"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -150,7 +152,7 @@ export default function ScheduleMessageDialog({
         aria-modal="true"
         aria-label="Schedule message"
         onClick={(event) => event.stopPropagation()}
-        className="sd-grad-panel w-full max-w-md rounded-[20px] border border-sd-raised p-5 text-sd-text shadow-2xl"
+        className="w-full max-w-md rounded-[20px] border border-sd-raised p-5 text-sd-text shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
@@ -307,6 +309,6 @@ export default function ScheduleMessageDialog({
           </form>
         )}
       </div>
-    </div>
+    </GlassSurface>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { chatService } from "@/features/chat/chat.service";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -340,8 +341,9 @@ export default function ScheduledMessagesModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
+    <GlassSurface
+      variant="regular"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -349,7 +351,7 @@ export default function ScheduledMessagesModal({
         aria-modal="true"
         aria-label="Scheduled messages"
         onClick={(event) => event.stopPropagation()}
-        className="sd-grad-panel flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[20px] border border-sd-raised text-sd-text shadow-2xl"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-4">
           <div>
@@ -586,6 +588,6 @@ export default function ScheduledMessagesModal({
           )}
         </div>
       </div>
-    </div>
+    </GlassSurface>
   );
 }

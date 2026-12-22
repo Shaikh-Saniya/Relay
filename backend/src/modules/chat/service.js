@@ -16,11 +16,7 @@ const replyToFields =
 
 const messagePopulate = [
   { path: "sender", select: participantFields },
-  {
-    path: "replyTo",
-    select: replyToFields,
-    populate: { path: "sender", select: "_id name" }
-  }
+  { path: "replyTo", select: replyToFields }
 ];
 
 export const ALLOWED_REACTION_EMOJIS = [
@@ -1156,11 +1152,19 @@ export const pinMessage = async (
   }
 
   if (!message.isPinned) {
-    message.isPinned = true;
-    message.pinnedBy = currentUserId;
-    message.pinnedAt = new Date();
-
-    await message.save();
+    return Message.findOneAndUpdate(
+      { _id: messageId },
+      {
+        $set: {
+          isPinned: true,
+          pinnedBy: currentUserId,
+          pinnedAt: new Date()
+        }
+      },
+      { new: true }
+    )
+      .populate(messagePopulate)
+      .lean();
   }
 
   return getPopulatedMessage(message._id);
@@ -1179,11 +1183,19 @@ export const unpinMessage = async (
   );
 
   if (message.isPinned) {
-    message.isPinned = false;
-    message.pinnedBy = null;
-    message.pinnedAt = null;
-
-    await message.save();
+    return Message.findOneAndUpdate(
+      { _id: messageId },
+      {
+        $set: {
+          isPinned: false,
+          pinnedBy: null,
+          pinnedAt: null
+        }
+      },
+      { new: true }
+    )
+      .populate(messagePopulate)
+      .lean();
   }
 
   return getPopulatedMessage(message._id);

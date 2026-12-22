@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GlassSurface } from "@/components/ui/glass-surface";
 import AuthForm from "@/components/auth/auth-form";
 
 export default function LoginPage() {
@@ -6,14 +7,14 @@ export default function LoginPage() {
     <main className="sd-page-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 text-sd-text">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-1/4 h-96 w-96 rounded-full bg-[#bd4a7e]/20 blur-[110px]"
+        className="pointer-events-none absolute -left-24 top-1/4 h-96 w-96 rounded-full bg-[#ff8a7a]/20 blur-[110px]"
       />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-[#6b51a8]/25 blur-[110px]"
       />
 
-      <div className="relative grid w-full max-w-[940px] overflow-hidden rounded-[26px] border border-sd-border bg-sd-panel shadow-[0_30px_90px_rgba(8,5,14,0.6)] lg:grid-cols-[0.9fr_1.1fr]">
+      <GlassSurface variant="regular" className="grid w-full max-w-[940px] overflow-hidden rounded-[26px] border border-sd-border/60 p-4 shadow-[0_30px_90px_rgba(8,5,14,0.6)] lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="sd-grad-primary relative hidden flex-col justify-between p-8 lg:flex">
           <div
             aria-hidden="true"
@@ -44,7 +45,7 @@ export default function LoginPage() {
           </div>
         </aside>
 
-        <section className="p-7 sm:p-10">
+        <div className="p-7 sm:p-10 bg-sd-panel/60 backdrop-blur-sm">
           <div className="mb-8">
             <Link
               href="/"
@@ -64,8 +65,8 @@ export default function LoginPage() {
           </div>
 
           <AuthForm mode="login" />
-        </section>
-      </div>
+        </div>
+      </GlassSurface>
     </main>
   );
 }

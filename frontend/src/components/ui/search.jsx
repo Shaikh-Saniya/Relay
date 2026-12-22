@@ -12,7 +12,7 @@ export const SearchInput = ({
 }) => (
   <label
     className={cn(
-      "flex h-[42px] items-center gap-2 rounded-[14px] border border-transparent bg-sd-icon px-3.5 transition-colors focus-within:border-sd-primary focus-within:bg-sd-input",
+      "flex h-[44px] items-center gap-2 rounded-[14px] border border-transparent bg-sd-input/90 px-3.5 transition-colors focus-within:border-sd-primary focus-within:bg-sd-input",
       className
     )}
   >

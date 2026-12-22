@@ -26,7 +26,7 @@ export default function NotificationItem({ notification, onOpen }) {
     <button
       type="button"
       onClick={() => onOpen(notification)}
-      className={`flex w-full items-start gap-3 border-b border-sd-border px-4 py-3 text-left transition-colors hover:bg-sd-thread-hover ${
+      className={`flex w-full items-start gap-3 border-b border-sd-border/60 px-4 py-3 text-left transition-colors hover:bg-sd-thread-hover min-h-[44px] ${
         unread ? "sd-grad-thread" : "bg-transparent"
       }`}
     >

@@ -10,6 +10,7 @@ import {
 } from "@/features/chat/giphy-sticker.service";
 import { EMOJI_CATEGORIES, searchEmojis } from "./emoji-data";
 import { STICKER_PACKS } from "./sticker-pack";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const TABS = [
   { id: "emoji", label: "😄 Emoji" },
@@ -72,8 +73,6 @@ const readRecentStickers = () =>
       isCloudinaryStickerUrl(sticker.url)
   );
 
-// Cloudinary sticker history is updated only after a sticker message is
-// successfully sent, never on selection or preview.
 export const pushRecentSticker = (sticker) => {
   const current = readRecentStickers();
 
@@ -121,7 +120,7 @@ function EmojiTab({ onInsertEmoji }) {
           type="button"
           title={emoji.k}
           onClick={() => handleSelect(emoji.e)}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-sd-bubble-in-hover"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-xl hover:bg-sd-bubble-in-hover min-h-[44px] min-w-[44px]"
         >
           {emoji.e}
         </button>
@@ -130,7 +129,7 @@ function EmojiTab({ onInsertEmoji }) {
   );
 
   return (
-    <div>
+    <GlassSurface variant="regular" className="rounded-[20px] p-4 backdrop-blur-sm">
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -163,7 +162,7 @@ function EmojiTab({ onInsertEmoji }) {
               onClick={() => setCategory("all")}
               className={`shrink-0 rounded-full px-3 py-1 text-xs ${
                 category === "all"
-                  ? "sd-grad-primary text-white"
+                  ? "sd-grad-primary text-[var(--on-accent)]"
                   : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
               }`}
             >
@@ -177,7 +176,7 @@ function EmojiTab({ onInsertEmoji }) {
                 onClick={() => setCategory(item.id)}
                 className={`shrink-0 rounded-full px-3 py-1 text-xs ${
                   category === item.id
-                    ? "sd-grad-primary text-white"
+                    ? "sd-grad-primary text-[var(--on-accent)]"
                     : "bg-sd-icon text-sd-muted hover:bg-sd-icon-hover"
                 }`}
               >
@@ -201,7 +200,7 @@ function EmojiTab({ onInsertEmoji }) {
               )}
         </>
       )}
-    </div>
+    </GlassSurface>
   );
 }
 
@@ -279,7 +278,7 @@ function GifTab({ onSendGif }) {
   };
 
   return (
-    <div>
+    <GlassSurface variant="regular" className="rounded-[20px] p-4 backdrop-blur-sm">
       <input
         value={query}
         onChange={(event) => handleQueryChange(event.target.value)}
@@ -305,7 +304,7 @@ function GifTab({ onSendGif }) {
                 <button
                   type="button"
                   onClick={() => onSendGif(selectedGif)}
-                  className="sd-grad-primary rounded-[10px] px-4 py-2 text-xs font-semibold text-white hover:brightness-110"
+                  className="sd-grad-primary rounded-[10px] px-4 py-2 text-xs font-semibold text-[var(--on-accent)] hover:brightness-110 min-h-[44px]"
                 >
                   Send GIF
                 </button>
@@ -313,7 +312,7 @@ function GifTab({ onSendGif }) {
                 <button
                   type="button"
                   onClick={() => setSelectedGif(null)}
-                  className="rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
+                  className="rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover min-h-[44px] min-w-[44px]"
                 >
                   Clear
                 </button>
@@ -325,7 +324,7 @@ function GifTab({ onSendGif }) {
 
       {isLoading ? (
         <p className="py-6 text-center text-sm text-sd-muted">
-          Searching GIFs...
+          Searching GIFs…
         </p>
       ) : error ? (
         <p className="py-6 text-center text-sm text-sd-danger">{error}</p>
@@ -348,7 +347,7 @@ function GifTab({ onSendGif }) {
                 selectedGif?.url === gif.url
                   ? "ring-2 ring-sd-primary"
                   : ""
-              }`}
+              } min-h-[44px]`}
             >
               <img
                 src={gif.previewUrl || gif.url}
@@ -364,7 +363,7 @@ function GifTab({ onSendGif }) {
       <p className="mt-3 text-right text-[10px] text-sd-muted">
         Powered by GIPHY
       </p>
-    </div>
+    </GlassSurface>
   );
 }
 
@@ -500,80 +499,28 @@ function GiphyStickerCollection({ onSendSticker }) {
     runRequest(lastRequest.kind, lastRequest.query);
   };
 
-  const trimmedQuery = query.trim();
-
   return (
-    <div>
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
-        GIPHY Stickers
-      </h3>
-
+    <GlassSurface variant="regular" className="rounded-[20px] p-4 backdrop-blur-sm">
       <input
         value={query}
         onChange={handleQueryChange}
-        placeholder="Search GIPHY stickers"
-        aria-label="Search GIPHY stickers"
+        placeholder="Search stickers"
         className="mb-3 w-full rounded-[12px] border border-sd-border bg-sd-input px-3.5 py-2.5 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
       />
 
-      {selectedSticker && (
-        <div className="sd-grad-card mb-3 rounded-[16px] border border-sd-border p-3">
-          <div className="flex items-start gap-3">
-            <GiphyStickerImage
-              sticker={selectedSticker}
-              alt={selectedSticker.title}
-              className="h-24 w-24 shrink-0 object-contain"
-            />
-
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">
-                {selectedSticker.title || "GIPHY sticker"}
-              </p>
-
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSendSticker?.(selectedSticker)}
-                  className="sd-grad-primary rounded-[10px] px-3 py-2 text-xs font-semibold text-white hover:brightness-110"
-                >
-                  Send sticker
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedSticker(null)}
-                  className="rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {isLoading ? (
         <p className="py-6 text-center text-sm text-sd-muted">
-          {trimmedQuery
-            ? "Searching GIPHY stickers..."
-            : "Loading GIPHY stickers..."}
+          Loading stickers…
         </p>
       ) : error ? (
-        <div className="py-6 text-center">
-          <p className="text-sm text-sd-danger">{error}</p>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="mt-2 rounded-lg bg-sd-icon px-3 py-2 text-xs text-sd-muted hover:bg-sd-icon-hover"
-          >
-            Try again
-          </button>
-        </div>
-      ) : hasLoaded && stickers.length === 0 ? (
+        <p className="py-6 text-center text-sm text-sd-danger">{error}</p>
+      ) : !hasLoaded ? (
         <p className="py-6 text-center text-sm text-sd-muted">
-          {trimmedQuery
-            ? "No GIPHY stickers found"
-            : "No trending GIPHY stickers available right now"}
+          Loading…
+        </p>
+      ) : stickers.length === 0 ? (
+        <p className="py-6 text-center text-sm text-sd-muted">
+          No stickers found
         </p>
       ) : (
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
@@ -581,117 +528,23 @@ function GiphyStickerCollection({ onSendSticker }) {
             <button
               key={sticker.id}
               type="button"
-              title={sticker.title}
-              onClick={() => setSelectedSticker(sticker)}
-              className={`flex aspect-square items-center justify-center rounded-lg p-1 hover:bg-sd-bubble-in-hover ${
+              onClick={() => onSendSticker(sticker)}
+              className={`overflow-hidden rounded-lg ${
                 selectedSticker?.id === sticker.id
                   ? "ring-2 ring-sd-primary"
                   : ""
-              }`}
+              } min-h-[44px]`}
             >
               <GiphyStickerImage
                 sticker={sticker}
-                alt={sticker.title}
-                className="h-full w-full object-contain"
+                alt="Sticker"
+                className="h-24 w-full object-cover hover:opacity-90"
               />
             </button>
           ))}
         </div>
       )}
-
-      <div className="mt-4 flex items-center justify-end">
-        <a
-          href="https://giphy.com"
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Powered by GIPHY"
-          title="Powered by GIPHY"
-          className="inline-flex"
-        >
-          <img
-            src="/giphy/powered-by-giphy.png"
-            alt="Powered by GIPHY"
-            className="h-5 w-auto"
-          />
-        </a>
-      </div>
-    </div>
-  );
-}
-
-function StickerTab({ onSendSticker }) {
-  const [recentStickers] = useState(() => readRecentStickers());
-
-  const handleSelect = (sticker) => {
-    onSendSticker(sticker);
-  };
-
-  const renderStickerGrid = (stickers) => (
-    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-      {stickers.map((sticker) => (
-        <button
-          key={sticker.id}
-          type="button"
-          title={sticker.label}
-          onClick={() => handleSelect(sticker)}
-          className="flex items-center justify-center rounded-lg p-1 hover:bg-sd-bubble-in-hover"
-        >
-          <img
-            src={sticker.url}
-            alt={sticker.label}
-            loading="lazy"
-            className="h-16 w-16 object-contain"
-          />
-        </button>
-      ))}
-    </div>
-  );
-
-  return (
-    <div>
-      <section aria-label="Exchango Fun stickers" className="mb-6">
-        {recentStickers.length > 0 && (
-          <div className="mb-4">
-            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
-              Recently used
-            </h3>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {recentStickers.map((sticker) => (
-                <button
-                  key={sticker.id}
-                  type="button"
-                  title={sticker.label}
-                  onClick={() => handleSelect(sticker)}
-                  className="shrink-0 rounded-lg p-1 hover:bg-sd-bubble-in-hover"
-                >
-                  <img
-                    src={sticker.url}
-                    alt={sticker.label}
-                    className="h-14 w-14 object-contain"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {STICKER_PACKS.map((pack) => (
-          <div key={pack.id} className="mb-4">
-            <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-sd-muted">
-              {pack.label}
-            </h3>
-            {renderStickerGrid(pack.stickers)}
-          </div>
-        ))}
-      </section>
-
-      <section
-        aria-label="GIPHY Stickers"
-        className="border-t border-sd-border pt-4"
-      >
-        <GiphyStickerCollection onSendSticker={onSendSticker} />
-      </section>
-    </div>
+    </GlassSurface>
   );
 }
 
@@ -704,41 +557,58 @@ export default function MessagePicker({
   const [activeTab, setActiveTab] = useState("emoji");
 
   return (
-    <div className="sd-grad-panel shrink-0 border-t border-sd-border">
-      <div className="flex items-center justify-between border-b border-sd-border px-2">
-        <div className="flex">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`border-b-2 px-4 py-2 text-xs font-semibold ${
-                activeTab === tab.id
-                  ? "border-sd-primary bg-sd-card/60 text-sd-pink"
-                  : "border-transparent text-sd-muted hover:text-sd-text"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0810cc] p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Message picker"
+        onClick={(event) => event.stopPropagation()}
+        className="sd-grad-panel w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-[20px] border border-sd-raised p-1 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-sd-border/60 px-4 py-3">
+          <h2 className="font-display text-lg tracking-[0.03em] text-sd-text">
+            Pick & send
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-sd-muted hover:text-sd-text"
+          >
+            ✕
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          title="Close picker"
-          className="px-3 py-2 text-sd-muted hover:text-sd-text"
-        >
-          ✕
-        </button>
-      </div>
+        <div className="flex flex-1 overflow-hidden">
+          <div className="shrink-0 border-r border-sd-border/60 p-2">
+            <div className="flex gap-1">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-selected={activeTab === tab.id}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-lg transition-colors min-h-[44px] min-w-[44px] ${
+                    activeTab === tab.id
+                      ? "sd-grad-primary text-[var(--on-accent)]"
+                      : "text-sd-muted hover:bg-sd-icon-hover hover:text-sd-text"
+                  }`}
+                >
+                  {tab.label.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      <div className="h-[300px] overflow-y-auto p-3">
-        {activeTab === "emoji" && <EmojiTab onInsertEmoji={onInsertEmoji} />}
-        {activeTab === "gif" && <GifTab onSendGif={onSendGif} />}
-        {activeTab === "sticker" && (
-          <StickerTab onSendSticker={onSendSticker} />
-        )}
+          <div className="flex-1 overflow-y-auto p-4">
+            {activeTab === "emoji" && <EmojiTab onInsertEmoji={onInsertEmoji} />}
+            {activeTab === "gif" && <GifTab onSendGif={onSendGif} />}
+            {activeTab === "sticker" && (
+              <GiphyStickerCollection onSendSticker={onSendSticker} />
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

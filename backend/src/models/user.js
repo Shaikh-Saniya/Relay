@@ -45,6 +45,13 @@ const userSchema = new mongoose.Schema(
       }
     },
 
+    phone: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 20
+    },
+
     about: {
       type: String,
       default: "Available",

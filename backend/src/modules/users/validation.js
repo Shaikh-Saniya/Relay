@@ -2,7 +2,7 @@
 import { AppError } from "../../utils/app-error.js";
 
 export const validateProfileUpdate = (data) => {
-  const allowedFields = ["name", "username", "about"];
+  const allowedFields = ["name", "username", "about", "phone"];
 
   const keys = Object.keys(data);
 
@@ -63,6 +63,24 @@ export const validateProfileUpdate = (data) => {
     }
 
     updates.about = about;
+  }
+
+  if (data.phone !== undefined) {
+    if (typeof data.phone !== "string") {
+      throw new AppError(400, "Phone must be a string");
+    }
+
+    const phone = data.phone.trim();
+
+    if (phone.length > 20) {
+      throw new AppError(400, "Phone cannot exceed 20 characters");
+    }
+
+    if (phone && !/^[0-9+\-\s()]{3,20}$/.test(phone)) {
+      throw new AppError(400, "Enter a valid phone number");
+    }
+
+    updates.phone = phone;
   }
 
   return updates;

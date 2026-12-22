@@ -24,7 +24,7 @@ export default function CallsPage() {
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+              className="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-[#ff8a7a]/25 blur-3xl"
             />
 
             <div className="relative mx-auto flex h-16 w-16 items-center justify-center rounded-[20px] sd-grad-violet text-white shadow-[0_12px_32px_rgba(107,81,168,0.38)]">
@@ -36,12 +36,12 @@ export default function CallsPage() {
             </span>
 
             <h2 className="relative mt-4 font-display text-3xl tracking-[0.03em] text-sd-text">
-              Calls aren&apos;t here yet
+              Calls aren't here yet
             </h2>
             <p className="relative mx-auto mt-2 max-w-sm text-sm leading-relaxed text-sd-muted">
               Call functionality is not available in the current backend.
               There are no call APIs or call sockets to connect to yet — when
-              they arrive, they&apos;ll live right here.
+              they arrive, they'll live right here.
             </p>
 
             <div className="relative mt-7 flex justify-center">

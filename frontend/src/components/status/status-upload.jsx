@@ -41,7 +41,7 @@ export default function StatusUpload({ file, onFileSelect }) {
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="flex w-full flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-sd-border bg-sd-input/60 px-4 py-6 text-sm text-sd-muted transition-colors hover:border-sd-primary hover:text-sd-text"
+        className="flex w-full flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-sd-border bg-sd-input/60 px-4 py-6 text-sm text-sd-muted transition-colors hover:border-sd-primary hover:text-sd-text min-h-[44px]"
       >
         <span className="sd-grad-violet flex h-10 w-10 items-center justify-center rounded-full text-white">
           <Icon name="image" size={18} />

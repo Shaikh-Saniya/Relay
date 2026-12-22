@@ -34,7 +34,8 @@ function StickerImage({ url }) {
 export default function MessageAttachment({
   message,
   onDownload,
-  downloading = false
+  downloading = false,
+  isMine = false
 }) {
   const attachment = message.attachment;
 
@@ -64,7 +65,7 @@ export default function MessageAttachment({
   if (message.messageType === "audio") {
     return (
       <div className="mb-0.5">
-        <VoiceMessage url={url} />
+        <VoiceMessage url={url} isMine={isMine} />
       </div>
     );
   }
@@ -114,7 +115,7 @@ export default function MessageAttachment({
           type="button"
           disabled={downloading}
           onClick={() => onDownload(message)}
-          className="flex shrink-0 items-center gap-1.5 rounded-[9px] bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/25 disabled:opacity-50"
+          className="flex shrink-0 items-center gap-1.5 rounded-[9px] bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/25 disabled:opacity-50 min-h-[44px]"
         >
           <Icon name="download" size={13} />
           {downloading ? "Downloading…" : "Download"}

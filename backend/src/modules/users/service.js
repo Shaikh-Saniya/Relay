@@ -7,6 +7,8 @@ const getSafeProfile = (user) => ({
   id: user._id.toString(),
   name: user.name,
   username: user.username,
+  email: user.email,
+  phone: user.phone || "",
   about: user.about,
   avatar: user.avatar,
   theme: user.theme,

@@ -12,6 +12,7 @@ import { Btn } from "@/components/ui/btn";
 import { ListRow } from "@/components/ui/list-row";
 import { ToastProvider, useToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -110,10 +111,10 @@ export default function NotificationsPage() {
 
           <div className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-4xl px-5 py-6">
-              <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-5 sd-grad-card">
+              <GlassSurface variant="regular" className="relative overflow-hidden rounded-[22px] border border-sd-border/60 p-5 sd-grad-card">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#ff8a7a]/25 blur-3xl"
                 />
                 <div className="relative flex items-center justify-between gap-4">
                   <div>
@@ -125,7 +126,7 @@ export default function NotificationsPage() {
                       conversations.
                     </p>
                   </div>
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-primary text-white shadow-[0_10px_26px_rgba(189,74,126,0.32)]">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sd-grad-primary text-[var(--on-accent)] shadow-[0_10px_26px_rgba(255,138,122,0.32)]">
                     <Icon name="bell" size={22} />
                     {unreadCount > 0 && (
                       <span className="absolute -right-1.5 -top-1.5 flex min-w-[20px] items-center justify-center rounded-full border-2 border-sd-panel bg-[#f0a6c6] px-1 text-[10px] font-bold leading-4 text-[#3a1630]">
@@ -134,7 +135,7 @@ export default function NotificationsPage() {
                     )}
                   </div>
                 </div>
-              </div>
+              </GlassSurface>
 
               <div className="mt-5 max-w-md">
                 <SearchInput

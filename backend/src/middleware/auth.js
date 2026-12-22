@@ -32,6 +32,7 @@ export const authenticate = async (req, res, next) => {
       name: user.name,
       username: user.username,
       email: user.email,
+      phone: user.phone || "",
       avatar: user.avatar,
       about: user.about,
       theme: user.theme

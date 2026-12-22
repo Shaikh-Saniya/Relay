@@ -10,6 +10,7 @@ import { ToastProvider, useToast } from "@/components/ui/toast";
 import { Btn } from "@/components/ui/btn";
 import { Avatar } from "@/components/ui/avatar";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -117,7 +118,7 @@ function MediaViewerContent() {
 
   if (error || !media) {
     return (
-      <div className="sd-grad-card flex flex-col items-center justify-center gap-4 rounded-[22px] border border-sd-border px-8 py-12 text-center text-sd-text">
+      <GlassSurface variant="regular" className="flex flex-col items-center justify-center gap-4 rounded-[22px] border border-sd-border px-8 py-12 text-center text-sd-text">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sd-icon text-sd-pink">
           <Icon name="image" size={22} />
         </span>
@@ -136,7 +137,7 @@ function MediaViewerContent() {
             Chats
           </Btn>
         </div>
-      </div>
+      </GlassSurface>
     );
   }
 
@@ -147,8 +148,11 @@ function MediaViewerContent() {
   const senderName = sender.name || "Unknown User";
 
   return (
-    <div className="relative flex max-h-[90vh] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border border-sd-raised sd-grad-panel shadow-[0_30px_90px_rgba(0,0,0,0.65)]">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border px-5 py-3">
+    <GlassSurface
+      variant={isImage || isVideo ? "clear" : "regular"}
+      className="relative flex max-h-[90vh] w-full max-w-[960px] flex-col overflow-hidden rounded-[22px] border border-sd-border/60 shadow-[0_30px_90px_rgba(0,0,0,0.65)]"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sd-border/60 px-5 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar src={sender.avatar?.url} name={senderName} size={34} />
           <div className="min-w-0 flex-1">
@@ -177,7 +181,7 @@ function MediaViewerContent() {
             title="Close"
             aria-label="Close media viewer"
             onClick={handleOpenInConversation}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text min-h-[44px] min-w-[44px]"
           >
             <Icon name="close" size={17} />
           </button>
@@ -222,7 +226,7 @@ function MediaViewerContent() {
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-sd-border px-5 py-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-sd-border/60 px-5 py-3">
         <div className="min-w-0 truncate text-xs text-sd-muted">
           {attachment.fileName || "Media"}
           {attachment.size
@@ -264,7 +268,7 @@ function MediaViewerContent() {
           </Btn>
         </div>
       </div>
-    </div>
+    </GlassSurface>
   );
 }
 
@@ -274,9 +278,9 @@ export default function MediaViewerPage() {
       <div className="sd-page-bg fixed inset-0 z-50 flex items-center justify-center p-4">
         <Suspense
           fallback={
-            <div className="sd-grad-card flex w-full max-w-[960px] items-center justify-center rounded-[22px] border border-sd-border p-10 text-sd-muted">
+            <GlassSurface variant="regular" className="flex w-full max-w-[960px] items-center justify-center rounded-[22px] border border-sd-border p-10 text-sd-muted">
               Loading media…
-            </div>
+            </GlassSurface>
           }
         >
           <MediaViewerContent />

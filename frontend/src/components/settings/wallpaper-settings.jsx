@@ -60,7 +60,7 @@ export default function WallpaperSettings() {
           className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#6b51a8]/25 blur-3xl"
         />
 
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-8">
           <div className="min-w-0 flex-1">
             <span className="sd-grad-chip inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#f8d8e7]">
               Appearance
@@ -70,20 +70,20 @@ export default function WallpaperSettings() {
               Chat wallpaper
             </h2>
 
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-sd-muted">
+            <p className="mt-3 text-sm leading-relaxed text-sd-muted">
               Pick a backdrop for your message area. Your default wallpaper
               applies to every conversation unless that chat has its own
               override.
             </p>
 
-            <p className="mt-3 text-xs text-sd-muted">
+            <p className="mt-4 text-xs text-sd-muted">
               Current default:{" "}
               <span className="font-medium text-sd-text">
                 {wallpaperDisplayName(defaultWallpaper)}
               </span>
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <Btn
                 variant="violet"
                 size="sm"
@@ -105,7 +105,7 @@ export default function WallpaperSettings() {
             </div>
           </div>
 
-          <div className="w-full shrink-0 lg:w-[280px]">
+          <div className="shrink-0 lg:w-[300px]">
             <WallpaperPreview wallpaper={defaultWallpaper} />
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function WallpaperSettings() {
 
       <div className="rounded-[20px] border border-sd-border bg-sd-panel p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 max-w-lg">
+          <div className="min-w-0 max-w-xl">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-sd-text">
               <Icon name="chats" size={16} className="text-sd-pink" />
               Per-conversation wallpapers

@@ -14,6 +14,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Modal } from "@/components/ui/modal";
 import { ToastProvider, useToast } from "@/components/ui/toast";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 
 const getId = (value) =>
   value?._id?.toString() || value?.id?.toString() || value?.toString();
@@ -132,7 +133,7 @@ export default function GroupsPage() {
 
           <div className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-4xl px-5 py-6">
-              <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-5 sd-grad-card">
+              <GlassSurface variant="regular" className="relative overflow-hidden rounded-[22px] border border-sd-border/60 p-5 sd-grad-card">
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#6b51a8]/30 blur-3xl"
@@ -151,7 +152,7 @@ export default function GroupsPage() {
                     <Icon name="groups" size={22} />
                   </div>
                 </div>
-              </div>
+              </GlassSurface>
 
               <div className="mt-5 max-w-md">
                 <SearchInput
@@ -226,52 +227,52 @@ export default function GroupsPage() {
               </div>
             </div>
           </div>
-        </div>
 
-        <Modal
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-          title="New Group"
-          className="max-w-md"
-        >
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-sd-muted">
-                Group name
-              </label>
-              <input
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="Rooftop Crew"
-                maxLength={100}
-                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
-              />
-            </div>
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-sd-muted">
-                Member emails
-              </label>
-              <input
-                value={memberEmails}
-                onChange={(e) => setMemberEmails(e.target.value)}
-                placeholder="lucia@example.com, raul@example.com"
-                className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
-              />
-              <p className="mt-1.5 text-[11px] text-sd-faint">
-                Separate multiple emails with commas or spaces.
-              </p>
-            </div>
-            {createError && <p className="text-xs text-sd-danger">{createError}</p>}
-            <div className="flex justify-end gap-2">
-              <Btn variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Btn>
-              <Btn type="submit" variant="primary" size="sm" disabled={isCreating}>
-                {isCreating ? "Creating…" : "Create group"}
-              </Btn>
-            </div>
-          </form>
-        </Modal>
+          <Modal
+            open={createOpen}
+            onClose={() => setCreateOpen(false)}
+            title="New Group"
+            className="max-w-md"
+          >
+            <form onSubmit={handleCreate} className="space-y-4">
+              <div>
+                <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                  Group name
+                </label>
+                <input
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="Rooftop Crew"
+                  maxLength={100}
+                  className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
+                />
+              </div>
+              <div>
+                <label className="mb-2 block text-xs font-semibold text-sd-muted">
+                  Member emails
+                </label>
+                <input
+                  value={memberEmails}
+                  onChange={(e) => setMemberEmails(e.target.value)}
+                  placeholder="lucia@example.com, raul@example.com"
+                  className="w-full rounded-[12px] border border-sd-border bg-sd-input px-4 py-3 text-sm text-sd-text outline-none transition-colors placeholder:text-sd-faint focus:border-sd-primary"
+                />
+                <p className="mt-1.5 text-[11px] text-sd-faint">
+                  Separate multiple emails with commas or spaces.
+                </p>
+              </div>
+              {createError && <p className="text-xs text-sd-danger">{createError}</p>}
+              <div className="flex justify-end gap-2">
+                <Btn variant="ghost" size="sm" onClick={() => setCreateOpen(false)}>
+                  Cancel
+                </Btn>
+                <Btn type="submit" variant="primary" size="sm" disabled={isCreating}>
+                  {isCreating ? "Creating…" : "Create group"}
+                </Btn>
+              </div>
+            </form>
+          </Modal>
+        </div>
       </AppShell>
     </ToastProvider>
   );

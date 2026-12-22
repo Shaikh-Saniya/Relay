@@ -53,7 +53,7 @@ export default function StatusList({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="sd-grad-panel shrink-0 border-b border-sd-border px-5 py-4">
+      <div className="sd-grad-panel shrink-0 border-b border-sd-border/60 px-5 py-4 backdrop-blur-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl tracking-[0.04em] text-sd-text">
@@ -76,7 +76,7 @@ export default function StatusList({
                 type="button"
                 onClick={onClose}
                 aria-label="Close statuses"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text min-h-[44px] min-w-[44px]"
               >
                 <Icon name="close" size={17} />
               </button>
@@ -106,7 +106,7 @@ export default function StatusList({
             <div className="relative overflow-hidden rounded-[22px] border border-sd-border p-4 sd-grad-card">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-[#bd4a7e]/25 blur-3xl"
+                className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-[#ff8a7a]/25 blur-3xl"
               />
               <div className="relative flex items-center gap-4">
                 <div className="relative shrink-0">
@@ -120,7 +120,7 @@ export default function StatusList({
                     }
                     className={`block rounded-full p-[2.5px] transition-transform hover:scale-[1.03] ${
                       myStatuses.length ? "sd-grad-ring" : "bg-sd-border"
-                    }`}
+                    } min-h-[44px] min-w-[44px]`}
                   >
                     <span className="block rounded-full border-2 border-sd-panel bg-sd-panel">
                       <Avatar
@@ -136,7 +136,7 @@ export default function StatusList({
                       type="button"
                       title="Add a status"
                       onClick={onOpenCreator}
-                      className="sd-grad-primary absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-sd-panel text-white shadow-lg transition-transform hover:scale-105"
+                      className="sd-grad-primary absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-sd-panel text-[var(--on-accent)] shadow-lg transition-transform hover:scale-105 min-h-[44px] min-w-[44px]"
                     >
                       <Icon name="plus" size={13} strokeWidth={2.4} />
                     </button>
@@ -211,7 +211,7 @@ export default function StatusList({
                       key={groupKey}
                       type="button"
                       onClick={() => onOpenGroup(group)}
-                      className={`group flex w-full items-center gap-3 rounded-[18px] border p-3 text-left transition-all ${
+                      className={`group flex w-full items-center gap-3 rounded-[18px] border p-3 text-left transition-all min-h-[44px] ${
                         hasUnseen
                           ? "border-sd-border sd-grad-thread hover:brightness-110"
                           : "border-sd-border bg-sd-panel hover:bg-sd-card"

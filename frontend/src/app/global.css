@@ -1,32 +1,43 @@
 @import "tailwindcss";
 
 /* ---------------------------------- */
-/* SUNDOWN design tokens              */
+/* SUNDOWN design tokens — Last Light */
 /* ---------------------------------- */
 
 @theme {
-  --color-sd-bg: #15111f;
+  /* Horizon sky */
+  --color-sd-sky-top: #0f0c1d;
+  --color-sd-sky-mid: #2a1a3e;
+  --color-sd-sky-horizon: #7a3552;
+  /* Accent */
+  --color-sd-accent: #ff8a7a;
+  --color-sd-on-accent: #2a0f14;
+  /* Text */
+  --color-sd-text: #f6f1f8;
+  --color-sd-muted: #beb4c9;
+  --color-sd-surface: #1c172a;
+  /* Bubbles */
+  --color-sd-bubble-in: #262036;
+  --color-sd-bubble-out: #6d2f52;
+  /* Legacy names kept for backward compat with existing component classes */
+  --color-sd-bg: #0f0c1d;
   --color-sd-rail: #110d1a;
   --color-sd-panel: #1c1729;
   --color-sd-card: #251e35;
   --color-sd-border: #30274a;
-  --color-sd-primary: #bd4a7e;
-  --color-sd-primary-hover: #a83e6f;
+  --color-sd-primary: #ff8a7a;
+  --color-sd-primary-hover: #e56f62;
   --color-sd-violet: #6b51a8;
   --color-sd-violet-hover: #5b4392;
   --color-sd-pink: #f0a6c6;
   --color-sd-violet-text: #b7a2e6;
-  --color-sd-text: #f4eef6;
-  --color-sd-muted: #ada4b9;
   --color-sd-faint: #a69db2;
   --color-sd-icon: #2c2440;
   --color-sd-icon-hover: #3a2e52;
   --color-sd-raised: #41345a;
   --color-sd-raised-hover: #4d3e69;
   --color-sd-modal: #221b31;
-  --color-sd-bubble-in: #2c2440;
   --color-sd-bubble-in-hover: #332a49;
-  --color-sd-bubble-out: #b04677;
   --color-sd-bubble-out-deep: #85345d;
   --color-sd-thread-active: #342748;
   --color-sd-thread-hover: #2a2139;
@@ -39,6 +50,33 @@
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-barlow-condensed), "Barlow Condensed",
     ui-sans-serif, sans-serif;
+}
+
+/* ---------------------------------- */
+/* Glass tokens                       */
+/* ---------------------------------- */
+
+:root {
+  --sky-top: #0f0c1d;
+  --sky-mid: #2a1a3e;
+  --sky-horizon: #7a3552;
+  --accent: #ff8a7a;
+  --on-accent: #2a0f14;
+  --text: #f6f1f8;
+  --muted: #beb4c9;
+  --surface: #1c172a;
+  --bubble-in: #262036;
+  --bubble-out: #6d2f52;
+
+  --glass-fill: rgb(30 24 46 / 0.55);
+  --glass-blur: blur(24px) saturate(170%);
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.18);
+  --glass-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
+
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
 }
 
 /* ---------------------------------- */
@@ -58,13 +96,13 @@ body {
 
 body {
   font-family: var(--font-sans);
-  background-color: #15111f;
+  background-color: var(--sky-top);
   background-image:
     radial-gradient(1100px 620px at 88% -12%, rgba(125, 95, 184, 0.18), transparent 62%),
     radial-gradient(900px 540px at -8% 108%, rgba(189, 74, 126, 0.13), transparent 60%),
-    linear-gradient(160deg, #171222 0%, #15111f 48%, #120e1c 100%);
+    linear-gradient(160deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-horizon) 100%);
   background-attachment: fixed;
-  color: #f4eef6;
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -75,29 +113,83 @@ body {
 }
 
 ::selection {
-  background: #bd4a7e;
+  background: var(--accent);
   color: #fff;
 }
 
 /* ---------------------------------- */
-/* SUNDOWN gradients                  */
+/* Page background (horizon)          */
 /* ---------------------------------- */
 
 .sd-page-bg {
-  background-color: #15111f;
+  background-color: var(--sky-top);
   background-image:
     radial-gradient(1000px 560px at 90% -10%, rgba(125, 95, 184, 0.16), transparent 62%),
     radial-gradient(820px 500px at -5% 105%, rgba(189, 74, 126, 0.12), transparent 60%),
-    linear-gradient(160deg, #171222 0%, #15111f 50%, #120e1c 100%);
+    linear-gradient(160deg, var(--sky-top) 0%, var(--sky-mid) 50%, var(--sky-horizon) 100%);
 }
 
+/* ---------------------------------- */
+/* Glass surface utilities            */
+/* ---------------------------------- */
+
+.sd-glass {
+  position: relative;
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.sd-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--glass-highlight);
+}
+
+.sd-glass-clear {
+  background: rgb(30 24 46 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.sd-glass-overlay {
+  /* For glass panels that sit over content without full blur */
+  background: rgb(30 24 46 / 0.72);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+@supports not (backdrop-filter: blur(24px)) {
+  .sd-glass {
+    background: rgb(20 16 32 / 0.85);
+  }
+  .sd-glass-clear {
+    background: rgb(20 16 32 / 0.65);
+  }
+}
+
+.sd-glass-reduced {
+  /* Fallback when prefers-reduced-transparency */
+  background: rgb(24 20 34 / 0.92);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------------------------------- */
+/* SUNDOWN gradients (legacy, kept)   */
+/* ---------------------------------- */
+
 .sd-grad-primary {
-  background-image: linear-gradient(135deg, #cf6797 0%, #bd4a7e 46%, #7d5fb8 100%);
-  background-color: #bd4a7e;
+  background-image: linear-gradient(135deg, #ffb3a8 0%, #ff8a7a 55%, #e56f62 100%);
+  background-color: var(--accent);
 }
 
 .sd-grad-primary:hover:not(:disabled) {
-  background-image: linear-gradient(135deg, #bd5a89 0%, #a83e6f 46%, #6b51a8 100%);
+  background-image: linear-gradient(135deg, #ff8a7a 0%, #e56f62 55%, #c95a4f 100%);
 }
 
 .sd-grad-violet {
@@ -130,23 +222,25 @@ body {
 }
 
 .sd-grad-card {
-  background-color: #251e35;
-  background-image: linear-gradient(150deg, rgba(125, 95, 184, 0.16) 0%, rgba(189, 74, 126, 0.07) 55%, rgba(37, 30, 53, 0) 100%);
+  background-color: var(--surface);
+  background-image: linear-gradient(150deg, rgba(125, 95, 184, 0.10) 0%, rgba(189, 74, 126, 0.05) 55%, rgba(37, 30, 53, 0) 100%);
+  border: 1px solid var(--glass-edge);
 }
 
 .sd-grad-panel {
   background-color: #1c1729;
-  background-image: linear-gradient(170deg, rgba(107, 81, 168, 0.12) 0%, rgba(28, 23, 41, 0) 42%);
+  background-image: linear-gradient(170deg, rgba(107, 81, 168, 0.10) 0%, rgba(28, 23, 41, 0) 42%);
+  border: 1px solid var(--glass-edge);
 }
 
 .sd-grad-bubble-out {
+  background-color: var(--bubble-out);
   background-image: linear-gradient(135deg, #8e2f5c 0%, #77264f 48%, #5c1e40 100%);
-  background-color: #77264f;
 }
 
 .sd-grad-bubble-in {
+  background-color: var(--bubble-in);
   background-image: linear-gradient(135deg, #2f2644 0%, #28203a 60%, #241d35 100%);
-  background-color: #2c2440;
 }
 
 .sd-grad-bubble-media {
@@ -170,6 +264,35 @@ body {
 
 .sd-grad-danger {
   background-image: linear-gradient(135deg, #c95672 0%, #a63d58 100%);
+}
+
+/* ---------------------------------- */
+/* Rail sun capsule (active state)    */
+/* ---------------------------------- */
+
+.sd-sun-capsule {
+  position: relative;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1px rgba(255 255 255 / 0.14), inset 0 0 0 1px rgba(255 255 255 / 0.18);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease;
+}
+
+.sd-sun-capsule::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(255 255 255 / 0.22);
+}
+
+@supports not (backdrop-filter: blur(24px)) {
+  .sd-sun-capsule {
+    background: rgb(20 16 32 / 0.82);
+  }
 }
 
 /* ---------------------------------- */
@@ -204,7 +327,7 @@ body {
 /* ---------------------------------- */
 
 :focus-visible {
-  outline: 2px solid #bd4a7e;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -213,6 +336,12 @@ body {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.sd-fade-edges {
+  /* Applied to scroll containers to fade content at scroll edges */
+  mask-image: linear-gradient(to bottom, black 0%, black 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 92%, transparent 100%);
 }
 
 /* Native date/time inputs follow the dark theme */
@@ -228,4 +357,55 @@ input[type="search"]::-webkit-search-cancel-button {
 select option {
   background: #221b31;
   color: #f4eef6;
+}
+
+/* ---------------------------------- */
+/* Reduce transparency                */
+/* ---------------------------------- */
+
+@media (prefers-reduced-transparency: reduce) {
+  .sd-glass,
+  .sd-glass-clear,
+  .sd-sun-capsule,
+  .Modal > div {
+    background: rgb(24 20 34 / 0.94);
+    border: 1px solid #30274a;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.reduce-transparency .sd-glass,
+.reduce-transparency .sd-glass-clear,
+.reduce-transparency .sd-sun-capsule {
+  background: rgb(24 20 34 / 0.94);
+  border: 1px solid #30274a;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------------------------------- */
+/* Reduced contrast                   */
+/* ---------------------------------- */
+
+@media (prefers-contrast: more) {
+  .sd-glass-edge,
+  .sd-glass {
+    border-width: 2px;
+    border-color: #fff;
+  }
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+
+/* Ensure all interactive elements have at least 44px touch targets */
+button,
+a[role="button"],
+[type="button"],
+[type="submit"] {
+  min-height: 44px;
+  min-width: 44px;
 }

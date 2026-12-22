@@ -39,6 +39,30 @@ export const WALLPAPER_PRESETS = [
     name: "Soft burgundy",
     background: "#2e1c29"
   },
+  {
+    id: "solid-midnight-navy",
+    kind: "solid",
+    name: "Midnight navy",
+    background: "#14152a"
+  },
+  {
+    id: "solid-obsidian",
+    kind: "solid",
+    name: "Obsidian",
+    background: "#121018"
+  },
+  {
+    id: "solid-deep-forest",
+    kind: "solid",
+    name: "Deep forest",
+    background: "#1b211e"
+  },
+  {
+    id: "solid-warm-ash",
+    kind: "solid",
+    name: "Warm ash",
+    background: "#231f23"
+  },
 
   // Gradients
   {
@@ -72,6 +96,34 @@ export const WALLPAPER_PRESETS = [
     name: "Subtle burgundy to plum",
     background: "linear-gradient(135deg, #3b2138 0%, #2c2140 100%)"
   },
+  {
+    id: "grad-aesthetic-mist",
+    kind: "gradient",
+    name: "Aesthetic mist",
+    background:
+      "linear-gradient(135deg, #2d2442 0%, #5a3b6e 45%, #3d2a57 100%)"
+  },
+  {
+    id: "grad-deep-ocean",
+    kind: "gradient",
+    name: "Deep ocean",
+    background:
+      "linear-gradient(135deg, #14213d 0%, #2a3d66 55%, #1b263b 100%)"
+  },
+  {
+    id: "grad-sunset-fade",
+    kind: "gradient",
+    name: "Sunset fade",
+    background:
+      "linear-gradient(135deg, #2e1b2b 0%, #5a2e2e 55%, #3a1f2b 100%)"
+  },
+  {
+    id: "grad-minimal-dawn",
+    kind: "gradient",
+    name: "Minimal dawn",
+    background:
+      "linear-gradient(135deg, #1c1a2b 0%, #3d2e4e 50%, #2a263a 100%)"
+  },
 
   // Patterns (pure CSS, no external image requests)
   {
@@ -94,6 +146,27 @@ export const WALLPAPER_PRESETS = [
     name: "Minimal abstract",
     background:
       "radial-gradient(ellipse at 20% 15%, rgba(125, 95, 184, 0.28), transparent 55%), radial-gradient(ellipse at 85% 80%, rgba(189, 74, 126, 0.2), transparent 55%), linear-gradient(150deg, #1b1428 0%, #231a35 100%)"
+  },
+  {
+    id: "pattern-soft-grid",
+    kind: "pattern",
+    name: "Soft grid",
+    background:
+      "linear-gradient(rgba(240, 166, 198, 0.08) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(90deg, rgba(240, 166, 198, 0.08) 1px, transparent 1px) 0 0 / 20px 20px, linear-gradient(160deg, #161123 0%, #221b34 100%)"
+  },
+  {
+    id: "pattern-haze",
+    kind: "pattern",
+    name: "Aesthetic haze",
+    background:
+      "radial-gradient(circle at 30% 30%, rgba(189, 74, 126, 0.25), transparent 45%), radial-gradient(circle at 75% 70%, rgba(125, 95, 184, 0.2), transparent 45%), linear-gradient(140deg, #1a1427 0%, #261d36 100%)"
+  },
+  {
+    id: "pattern-minimal-lines",
+    kind: "pattern",
+    name: "Minimal lines",
+    background:
+      "repeating-linear-gradient(0deg, transparent 0, transparent 2px, rgba(240, 166, 198, 0.06) 2px, rgba(240, 166, 198, 0.06) 4px), linear-gradient(160deg, #141020 0%, #1e172c 100%)"
   }
 ];
 

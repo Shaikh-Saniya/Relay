@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { statusService } from "@/features/status/status.service";
 import { Btn } from "@/components/ui/btn";
 import { Icon } from "@/components/ui/icons";
+import { GlassSurface } from "@/components/ui/glass-surface";
 import StatusUpload from "./status-upload";
 
 export default function StatusCreator({ onCreated, onClose }) {
@@ -61,16 +62,17 @@ export default function StatusCreator({ onCreated, onClose }) {
         if (!isSaving) onClose?.();
       }}
     >
-      <div
+      <GlassSurface
+        variant="regular"
+        className="w-full max-w-md rounded-[22px] border border-sd-raised p-5 shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-label="Create status"
         onClick={(event) => event.stopPropagation()}
-        className="sd-grad-panel w-full max-w-md rounded-[22px] border border-sd-raised p-5 shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="sd-grad-primary flex h-9 w-9 items-center justify-center rounded-[12px] text-white">
+            <span className="sd-grad-primary flex h-9 w-9 items-center justify-center rounded-[12px] text-[var(--on-accent)]">
               <Icon name="status" size={18} />
             </span>
             <div>
@@ -87,7 +89,7 @@ export default function StatusCreator({ onCreated, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close status creator"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-sd-icon text-sd-muted transition-colors hover:bg-sd-icon-hover hover:text-sd-text min-h-[44px] min-w-[44px]"
           >
             <Icon name="close" size={15} />
           </button>
@@ -100,10 +102,10 @@ export default function StatusCreator({ onCreated, onClose }) {
               setMode("text");
               setError("");
             }}
-            className={`flex items-center justify-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium transition-all ${
+            className={`flex items-center justify-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium transition-all min-h-[44px] ${
               mode === "text"
-                ? "sd-grad-primary text-white shadow-[0_6px_16px_rgba(189,74,126,0.28)]"
-                : "text-sd-muted hover:bg-sd-icon hover:text-sd-text"
+                ? "sd-grad-primary text-[var(--on-accent)] shadow-[0_6px_16px_rgba(255,138,122,0.28)]"
+                : "text-sd-muted hover:bg-sd-icon-hover hover:text-sd-text"
             }`}
           >
             <Icon name="edit" size={15} />
@@ -116,10 +118,10 @@ export default function StatusCreator({ onCreated, onClose }) {
               setMode("media");
               setError("");
             }}
-            className={`flex items-center justify-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium transition-all ${
+            className={`flex items-center justify-center gap-2 rounded-[10px] px-3 py-2 text-sm font-medium transition-all min-h-[44px] ${
               mode === "media"
-                ? "sd-grad-primary text-white shadow-[0_6px_16px_rgba(189,74,126,0.28)]"
-                : "text-sd-muted hover:bg-sd-icon hover:text-sd-text"
+                ? "sd-grad-primary text-[var(--on-accent)] shadow-[0_6px_16px_rgba(255,138,122,0.28)]"
+                : "text-sd-muted hover:bg-sd-icon-hover hover:text-sd-text"
             }`}
           >
             <Icon name="image" size={15} />
@@ -179,7 +181,7 @@ export default function StatusCreator({ onCreated, onClose }) {
             {isSaving ? "Posting…" : "Post status"}
           </Btn>
         </div>
-      </div>
+      </GlassSurface>
     </div>
   );
 }

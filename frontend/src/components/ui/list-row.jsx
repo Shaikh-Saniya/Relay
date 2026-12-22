@@ -20,7 +20,7 @@ export const ListRow = ({
   ...props
 }) => {
   const cls = cn(
-    "flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-transparent px-3 py-3 text-left transition-all duration-150 hover:bg-sd-thread-hover",
+    "flex w-full cursor-pointer items-center gap-3 rounded-[16px] border border-transparent px-3.5 py-3 text-left transition-all duration-150 hover:bg-sd-thread-hover",
     active && "sd-grad-thread border-sd-border",
     className
   );
@@ -64,7 +64,7 @@ export const ListRow = ({
           {unread > 0 && (
             <span
               title={`${unread} unread message${unread === 1 ? "" : "s"}`}
-              className="flex min-w-[20px] shrink-0 items-center justify-center rounded-full sd-grad-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+              className="flex min-w-[20px] shrink-0 items-center justify-center rounded-full sd-grad-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-[var(--on-accent)] shadow-[0_4px_10px_rgba(255,138,122,0.35)]"
             >
               {unread > 99 ? "99+" : unread}
             </span>
